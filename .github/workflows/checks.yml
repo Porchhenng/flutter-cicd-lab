@@ -23,7 +23,8 @@ jobs:
         with:
           channel: stable
           flutter-version-file: .fvmrc
-          cache: true
+          cache: false
+          pub-cache: true
 
       - name: Install the packages
         run: flutter pub get --enforce-lockfile
@@ -51,7 +52,8 @@ jobs:
         with:
           channel: stable
           flutter-version-file: .fvmrc
-          cache: true
+          cache: false
+          pub-cache: true
 
       - name: Install the packages
         run: flutter pub get --enforce-lockfile
