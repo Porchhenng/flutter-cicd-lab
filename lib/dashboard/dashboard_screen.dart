@@ -32,7 +32,7 @@ class DashboardScreen extends StatelessWidget {
                 Text(user.email, style: theme.textTheme.bodyLarge),
                 const SizedBox(height: 32),
                 OutlinedButton(
-                  onPressed: () {},
+                  onPressed: signInService.signOut,
                   child: const Text('Sign out'),
                 ),
               ],
