@@ -10,7 +10,7 @@ Each number links to the ticket for that lesson.
 |---|---|---|
 | [1](https://github.com/Porchhenng/flutter-cicd-lab/issues/3) | The app with a fake sign-in | Done |
 | [2](https://github.com/Porchhenng/flutter-cicd-lab/issues/4) | Tests | Done |
-| [3](https://github.com/Porchhenng/flutter-cicd-lab/issues/5) | Git hooks | In progress |
+| [3](https://github.com/Porchhenng/flutter-cicd-lab/issues/5) | Git hooks | Done |
 | [4](https://github.com/Porchhenng/flutter-cicd-lab/issues/6) | GitHub checks and the merge rule | Done, except the integration test |
 | [5](https://github.com/Porchhenng/flutter-cicd-lab/issues/7) | Mock delivery | Not started |
 | [6](https://github.com/Porchhenng/flutter-cicd-lab/issues/8) | Real Google sign-in | Not started |
