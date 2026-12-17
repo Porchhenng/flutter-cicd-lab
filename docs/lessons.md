@@ -1,0 +1,111 @@
+# Lessons
+
+This project teaches how a mobile app is tested and delivered automatically. The words "check", "delivery", "mock delivery" and "release" have exact meanings here, and [GLOSSARY.md](../GLOSSARY.md) defines them.
+
+## Progress
+
+Each number links to the ticket for that lesson.
+
+| Lesson | Subject | Status |
+|---|---|---|
+| [1](https://github.com/Porchhenng/flutter-cicd-lab/issues/3) | The app with a fake sign-in | Done |
+| [2](https://github.com/Porchhenng/flutter-cicd-lab/issues/4) | Tests | Done |
+| [3](https://github.com/Porchhenng/flutter-cicd-lab/issues/5) | Git hooks | Done |
+| [4](https://github.com/Porchhenng/flutter-cicd-lab/issues/6) | GitHub checks and the merge rule | Done, except the integration test |
+| [5](https://github.com/Porchhenng/flutter-cicd-lab/issues/7) | Mock delivery | Not started |
+| [6](https://github.com/Porchhenng/flutter-cicd-lab/issues/8) | Real Google sign-in | Not started |
+
+Lesson 4 came before lesson 3, because we wanted to see the pipeline early.
+
+## The path of a change
+
+1. Create a feature branch from `develop`.
+2. Commit. The hook checks the formatting and analyzes the code.
+3. Push. The hook runs the tests and then the simulator build.
+4. Open a pull request into `develop`. GitHub runs the same checks, and a failed check blocks the merge.
+5. Open a pull request from `develop` into `master`. GitHub runs the checks again, plus the integration test.
+6. Merge into `master`. GitHub makes a mock delivery.
+
+The integration test in step 5 and the delivery in step 6 do not exist yet.
+
+## Lesson 1: the app
+
+The app has a login screen and a dashboard. Both screens know only the contract in `lib/shared/sign_in/sign_in_service.dart`. They do not know which service is behind it, so a fake can replace the real one.
+
+## Lesson 2: tests
+
+| Kind | File | What it checks |
+|---|---|---|
+| Unit | `test/login/message_for_test.dart` | One function |
+| Widget | `test/login/login_screen_test.dart`, `test/dashboard/dashboard_screen_test.dart` | One screen |
+| Whole app | `test/app_test.dart` | That the app shows the right screen |
+| Structure | `test/structure_test.dart` | That the code is in the right place |
+
+A widget test has three steps: set up the screen, act on it, and check the result. Some tests do not need the second step.
+
+Three points to remember:
+
+- Check what the app produced, not the data that the test created.
+- With `findsNothing`, use the exact text from the app. A misspelled text is never on the screen, so the test always passes.
+- Break the app on purpose once. If the test still passes, it protects nothing.
+
+The structure test applies three rules:
+
+1. Each feature has its own folder in `lib`.
+2. A feature does not import another feature. Shared code goes in `lib/shared`.
+3. Only the code in `lib/shared/sign_in` imports Firebase or Google packages.
+
+Each new feature brings its own tests, and all old tests must still pass. Change an old test only when you change that behavior on purpose.
+
+## Lesson 3: Git hooks
+
+`lefthook.yml` lists the commands that run on your computer before a commit and before a push.
+
+1. Replace the four `TODO` words in `lefthook.yml` with commands from `.github/workflows/checks.yml`. Write `fvm` in front of each command.
+2. Try both hooks:
+
+   ```sh
+   lefthook run pre-commit --force
+   lefthook run pre-push --force
+   ```
+
+3. Make a bad change, and see the hook refuse it.
+4. Commit, push, and open a pull request into `develop`.
+
+After each new copy of the project, run `lefthook install` once. Without it, the hooks do nothing.
+
+## Lesson 4: GitHub checks and the merge rule
+
+`.github/workflows/checks.yml` runs two jobs. `Tests` runs on Linux. `iPhone simulator build` runs on a Mac, and only if `Tests` passes.
+
+The merge rule on `develop` and `master` refuses direct pushes, and it blocks a merge until both jobs pass. It does not require a review, because one person works here and GitHub does not let you approve your own pull request.
+
+The workflow saves the packages between runs, but not Flutter itself. In our measurements, loading the large saved copy was not clearly faster than a new download.
+
+Still to do: one integration test that signs in with the fake service in a simulator, sees the dashboard and signs out. It runs only for pull requests into `master`, because it is slow.
+
+## Lesson 5: mock delivery
+
+1. Write `.github/workflows/deliver.yml`. It starts after a merge into `master`.
+2. Make it call `checks.yml`, so the commands stay in one place.
+3. Attach the simulator app to a numbered GitHub pre-release.
+4. Download that version and install it in your simulator, as a tester does.
+
+## Lesson 6: real Google sign-in
+
+1. Create a Firebase project in your Google account.
+2. Add a Firebase sign-in service that follows the same contract as the fake.
+3. Keep `GoogleService-Info.plist` out of the repo, and give it to GitHub as an encrypted secret.
+4. Test the real login by hand. The automatic tests keep the fake.
+
+## Decisions
+
+| Decision | Reason |
+|---|---|
+| iPhone simulator only | It needs no paid Apple account and no signing |
+| Public repo | GitHub's standard Mac computers are free for public repos |
+| Tests before the build | The tests are faster, so you see a mistake sooner |
+| A fake sign-in in tests | A real Google login in an automatic test is unreliable |
+| One exact Flutter version in `.fvmrc` | Your Mac and GitHub then use the same version |
+| No coverage target | A percentage is easy to reach with weak tests |
+| Two workflow files, one for checks and one for delivery | Checks run on code that nobody approved yet, so they must not be able to publish |
