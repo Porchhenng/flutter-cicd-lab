@@ -4,7 +4,8 @@ on:
   pull_request:
     branches: [develop, master]
   push:
-    branches: [develop, master]
+    branches: [develop]
+  workflow_call:
 
 permissions:
   contents: read
@@ -60,3 +61,14 @@ jobs:
 
       - name: Build
         run: flutter build ios --simulator --debug
+
+      - name: Zip the app
+        run: ditto -c -k --keepParent build/ios/iphonesimulator/Runner.app simulator-app.zip
+
+      - name: Keep the zip file for other jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: simulator-app
+          path: simulator-app.zip
+          if-no-files-found: error
+          retention-days: 7

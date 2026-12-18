@@ -12,7 +12,7 @@ Each number links to the ticket for that lesson.
 | [2](https://github.com/Porchhenng/flutter-cicd-lab/issues/4) | Tests | Done |
 | [3](https://github.com/Porchhenng/flutter-cicd-lab/issues/5) | Git hooks | Done |
 | [4](https://github.com/Porchhenng/flutter-cicd-lab/issues/6) | GitHub checks and the merge rule | Done, except the integration test |
-| [5](https://github.com/Porchhenng/flutter-cicd-lab/issues/7) | Mock delivery | Not started |
+| [5](https://github.com/Porchhenng/flutter-cicd-lab/issues/7) | Mock delivery | In progress |
 | [6](https://github.com/Porchhenng/flutter-cicd-lab/issues/8) | Real Google sign-in | Not started |
 
 Lesson 4 came before lesson 3, because we wanted to see the pipeline early.
@@ -86,9 +86,11 @@ Still to do: one integration test that signs in with the fake service in a simul
 
 ## Lesson 5: mock delivery
 
-1. Write `.github/workflows/deliver.yml`. It starts after a merge into `master`.
-2. Make it call `checks.yml`, so the commands stay in one place.
-3. Attach the simulator app to a numbered GitHub pre-release.
+`.github/workflows/deliver.yml` starts after a merge into `master`. It calls `checks.yml`, so the commands stay in one place. When the checks pass, it publishes the same app that they built, as a numbered GitHub pre-release.
+
+1. Replace the five `TODO` words in `deliver.yml`. The comment above each part explains what it needs.
+2. Commit, push, and open a pull request into `develop`.
+3. Merge `develop` into `master`, and see the first delivery appear.
 4. Download that version and install it in your simulator, as a tester does.
 
 ## Lesson 6: real Google sign-in
