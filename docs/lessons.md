@@ -11,8 +11,8 @@ Each number links to the ticket for that lesson.
 | [1](https://github.com/Porchhenng/flutter-cicd-lab/issues/3) | The app with a fake sign-in | Done |
 | [2](https://github.com/Porchhenng/flutter-cicd-lab/issues/4) | Tests | Done |
 | [3](https://github.com/Porchhenng/flutter-cicd-lab/issues/5) | Git hooks | Done |
-| [4](https://github.com/Porchhenng/flutter-cicd-lab/issues/6) | GitHub checks and the merge rule | Done, except the integration test |
-| [5](https://github.com/Porchhenng/flutter-cicd-lab/issues/7) | Mock delivery | In progress |
+| [4](https://github.com/Porchhenng/flutter-cicd-lab/issues/6) | GitHub checks and the merge rule | Done |
+| [5](https://github.com/Porchhenng/flutter-cicd-lab/issues/7) | Mock delivery | Done |
 | [6](https://github.com/Porchhenng/flutter-cicd-lab/issues/8) | Real Google sign-in | Not started |
 
 Lesson 4 came before lesson 3, because we wanted to see the pipeline early.
@@ -25,8 +25,6 @@ Lesson 4 came before lesson 3, because we wanted to see the pipeline early.
 4. Open a pull request into `develop`. GitHub runs the same checks, and a failed check blocks the merge.
 5. Open a pull request from `develop` into `master`. GitHub runs the checks again, plus the integration test.
 6. Merge into `master`. GitHub makes a mock delivery.
-
-The integration test in step 5 and the delivery in step 6 do not exist yet.
 
 ## Lesson 1: the app
 
@@ -103,6 +101,16 @@ The integration test in `integration_test/sign_in_test.dart` runs the app in a s
 2. Commit, push, and open a pull request into `develop`.
 3. Merge `develop` into `master`, and see the first delivery appear.
 4. Download that version and install it in your simulator, as a tester does.
+
+The first delivery was `v1.0.0-build.1`. A tester installs a version like this:
+
+```sh
+gh release download v1.0.0-build.1 --repo Porchhenng/flutter-cicd-lab
+ditto -x -k simulator-app.zip .
+xcrun simctl install booted Runner.app
+```
+
+Merge into `develop` first, and only then from `develop` into `master`. A pull request merges what its branch contains when you press Merge. So if you merge into `master` first, the newest change from `develop` is left behind.
 
 ## Lesson 6: real Google sign-in
 
