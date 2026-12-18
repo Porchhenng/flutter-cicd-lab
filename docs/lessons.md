@@ -11,7 +11,7 @@ Each number links to the ticket for that lesson.
 | [1](https://github.com/Porchhenng/flutter-cicd-lab/issues/3) | The app with a fake sign-in | Done |
 | [2](https://github.com/Porchhenng/flutter-cicd-lab/issues/4) | Tests | Done |
 | [3](https://github.com/Porchhenng/flutter-cicd-lab/issues/5) | Git hooks | Done |
-| [4](https://github.com/Porchhenng/flutter-cicd-lab/issues/6) | GitHub checks and the merge rule | Done, except the integration test |
+| [4](https://github.com/Porchhenng/flutter-cicd-lab/issues/6) | GitHub checks and the merge rule | Done |
 | [5](https://github.com/Porchhenng/flutter-cicd-lab/issues/7) | Mock delivery | Done |
 | [6](https://github.com/Porchhenng/flutter-cicd-lab/issues/8) | Real Google sign-in | Not started |
 
@@ -25,8 +25,6 @@ Lesson 4 came before lesson 3, because we wanted to see the pipeline early.
 4. Open a pull request into `develop`. GitHub runs the same checks, and a failed check blocks the merge.
 5. Open a pull request from `develop` into `master`. GitHub runs the checks again, plus the integration test.
 6. Merge into `master`. GitHub makes a mock delivery.
-
-The integration test in step 5 does not exist yet.
 
 ## Lesson 1: the app
 
