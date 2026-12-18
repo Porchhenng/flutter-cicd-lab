@@ -1,0 +1,21 @@
+pre-commit:
+  piped: true
+  jobs:
+    - name: formatting
+      run: fvm dart format --output=none --set-exit-if-changed lib test
+      fail_text: "Some files are not formatted. Run: fvm dart format lib test"
+
+    - name: code analysis
+      run: fvm flutter analyze
+      fail_text: The analysis found problems, so nothing was committed.
+
+pre-push:
+  piped: true
+  jobs:
+    - name: tests
+      run: fvm flutter test
+      fail_text: A test failed, so nothing was pushed.
+
+    - name: iPhone simulator build
+      run: fvm flutter build ios --simulator --debug
+      fail_text: The build failed, so nothing was pushed.
