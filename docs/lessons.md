@@ -82,7 +82,18 @@ The merge rule on `develop` and `master` refuses direct pushes, and it blocks a 
 
 The workflow saves the packages between runs, but not Flutter itself. In our measurements, loading the large saved copy was not clearly faster than a new download.
 
-Still to do: one integration test that signs in with the fake service in a simulator, sees the dashboard and signs out. It runs only for pull requests into `master`, because it is slow.
+The integration test in `integration_test/sign_in_test.dart` runs the app in a simulator. It signs in with the fake service, sees the dashboard and signs out. A widget test draws the screens in a test program, but this test builds the real iPhone app, so it also catches problems in the native part of the app. It runs only for pull requests into `master`, because the build makes it slow.
+
+1. Replace `TODO-1` to `TODO-4` in `sign_in_test.dart`. `test/app_test.dart` has examples of each step.
+2. Run it in the simulator:
+
+   ```sh
+   fvm flutter test integration_test -d "iPhone 17"
+   ```
+
+3. Break the sign-out on purpose, and see the test fail. Then undo the break.
+4. Replace `TODO-5` in `checks.yml`, so the job runs only for pull requests into `master`.
+5. Add "Integration test" to the required checks. A skipped job counts as passed, so pull requests into `develop` are not blocked.
 
 ## Lesson 5: mock delivery
 
