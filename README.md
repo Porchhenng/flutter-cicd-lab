@@ -15,7 +15,7 @@ open -a Simulator
 fvm flutter run -d "iPhone 17"
 ```
 
-The app uses a fake sign-in for now, so the login button always signs in a sample user.
+The app signs in with a real Google account through Firebase. The automatic tests use a fake sign-in, so they need no account and no internet.
 
 ## Turn on the hooks
 

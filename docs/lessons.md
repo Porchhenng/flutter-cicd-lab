@@ -114,10 +114,14 @@ Merge into `develop` first, and only then from `develop` into `master`. A pull r
 
 ## Lesson 6: real Google sign-in
 
-1. Create a Firebase project in your Google account.
-2. Add a Firebase sign-in service that follows the same contract as the fake.
-3. Keep `GoogleService-Info.plist` out of the repo, and give it to GitHub as an encrypted secret.
-4. Test the real login by hand. The automatic tests keep the fake.
+The app now signs in with a real Google account through Firebase. `lib/shared/sign_in/firebase_sign_in_service.dart` follows the same contract as the fake, so the screens did not change. The automatic tests still use the fake.
+
+1. Create a Firebase project, turn on Google sign-in, and add the iOS app with the bundle ID `com.porchhenng.fluttercicdlab`.
+2. Download `GoogleService-Info.plist`. Copy its values into `lib/shared/sign_in/firebase_options.dart`, and copy `CLIENT_ID` and `REVERSED_CLIENT_ID` into `ios/Runner/Info.plist`.
+3. Sign in by hand in the simulator. Close the app, open it again, and see that it remembers you.
+4. Make sure that all old tests still pass without changes.
+
+The values from `GoogleService-Info.plist` are in the repo. They name the Firebase project, and every copy of the app contains them, so they are not secrets. Firebase protects the user data with its own rules on its servers. The file itself stays out of the repo, because nothing reads it.
 
 ## Decisions
 
@@ -130,3 +134,4 @@ Merge into `develop` first, and only then from `develop` into `master`. A pull r
 | One exact Flutter version in `.fvmrc` | Your Mac and GitHub then use the same version |
 | No coverage target | A percentage is easy to reach with weak tests |
 | Two workflow files, one for checks and one for delivery | Checks run on code that nobody approved yet, so they must not be able to publish |
+| Firebase values in the repo, not in a GitHub secret | They are not secrets, and the Google sign-in package needs two of them in `Info.plist` |
