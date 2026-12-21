@@ -27,6 +27,16 @@ jobs:
           cache: false
           pub-cache: true
 
+      - name: Write the Firebase settings
+        env:
+          FIREBASE_OPTIONS: ${{ secrets.FIREBASE_OPTIONS }}
+        run: |
+          if [ -z "$FIREBASE_OPTIONS" ]; then
+            echo "::error::The FIREBASE_OPTIONS secret is missing."
+            exit 1
+          fi
+          echo "$FIREBASE_OPTIONS" | base64 --decode > lib/shared/sign_in/firebase_options.dart
+
       - name: Install the packages
         run: flutter pub get --enforce-lockfile
 
@@ -56,6 +66,16 @@ jobs:
           flutter-version-file: .fvmrc
           cache: false
           pub-cache: true
+
+      - name: Write the Firebase settings
+        env:
+          FIREBASE_OPTIONS: ${{ secrets.FIREBASE_OPTIONS }}
+        run: |
+          if [ -z "$FIREBASE_OPTIONS" ]; then
+            echo "::error::The FIREBASE_OPTIONS secret is missing."
+            exit 1
+          fi
+          echo "$FIREBASE_OPTIONS" | base64 --decode > lib/shared/sign_in/firebase_options.dart
 
       - name: Install the packages
         run: flutter pub get --enforce-lockfile
@@ -89,6 +109,16 @@ jobs:
           flutter-version-file: .fvmrc
           cache: false
           pub-cache: true
+
+      - name: Write the Firebase settings
+        env:
+          FIREBASE_OPTIONS: ${{ secrets.FIREBASE_OPTIONS }}
+        run: |
+          if [ -z "$FIREBASE_OPTIONS" ]; then
+            echo "::error::The FIREBASE_OPTIONS secret is missing."
+            exit 1
+          fi
+          echo "$FIREBASE_OPTIONS" | base64 --decode > lib/shared/sign_in/firebase_options.dart
 
       - name: Install the packages
         run: flutter pub get --enforce-lockfile

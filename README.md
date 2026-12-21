@@ -17,6 +17,8 @@ fvm flutter run -d "iPhone 17"
 
 The app signs in with a real Google account through Firebase. The automatic tests use a fake sign-in, so they need no account and no internet.
 
+The Firebase settings are not in the repo. Before the first run, put `lib/shared/sign_in/firebase_options.dart` on your computer. Ask the owner of the Firebase project for it, or write it from `GoogleService-Info.plist` as `docs/lessons.md` describes in lesson 6. GitHub gets the same file from the `FIREBASE_OPTIONS` secret.
+
 ## Turn on the hooks
 
 The hooks check your code before each commit and push. Do this once after you download the project:

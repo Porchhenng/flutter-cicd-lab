@@ -118,10 +118,17 @@ The app now signs in with a real Google account through Firebase. `lib/shared/si
 
 1. Create a Firebase project, turn on Google sign-in, and add the iOS app with the bundle ID `com.porchhenng.fluttercicdlab`.
 2. Download `GoogleService-Info.plist`. Copy its values into `lib/shared/sign_in/firebase_options.dart`, and copy `CLIENT_ID` and `REVERSED_CLIENT_ID` into `ios/Runner/Info.plist`.
-3. Sign in by hand in the simulator. Close the app, open it again, and see that it remembers you.
-4. Make sure that all old tests still pass without changes.
+3. Give the settings file to GitHub as a secret. The secret holds the file in base64, a text form that keeps every character exactly:
 
-The values from `GoogleService-Info.plist` are in the repo. They name the Firebase project, and every copy of the app contains them, so they are not secrets. Firebase protects the user data with its own rules on its servers. The file itself stays out of the repo, because nothing reads it.
+   ```sh
+   base64 -i lib/shared/sign_in/firebase_options.dart | gh secret set FIREBASE_OPTIONS
+   ```
+4. Sign in by hand in the simulator. Close the app, open it again, and see that it remembers you.
+5. Make sure that all old tests still pass without changes.
+
+`firebase_options.dart` is not in the repo. Each job in `checks.yml` writes it from the secret before it starts. The values are not real secrets, because every copy of the app contains them, but GitHub's secret scanning reports the API key in a public repo. A secret keeps the key out of the repo. The Google client ID in `Info.plist` stays in the repo, because the app reads it from there.
+
+Restrict the API key in the Google Cloud console, so that it works only for this app and only for Firebase. A restriction protects the key even after somebody copies it out of an installed app.
 
 ## Decisions
 
@@ -134,4 +141,4 @@ The values from `GoogleService-Info.plist` are in the repo. They name the Fireba
 | One exact Flutter version in `.fvmrc` | Your Mac and GitHub then use the same version |
 | No coverage target | A percentage is easy to reach with weak tests |
 | Two workflow files, one for checks and one for delivery | Checks run on code that nobody approved yet, so they must not be able to publish |
-| Firebase values in the repo, not in a GitHub secret | They are not secrets, and the Google sign-in package needs two of them in `Info.plist` |
+| Firebase settings in a GitHub secret, the client ID in `Info.plist` | GitHub's secret scanning reports the API key in a public repo. The client ID must be in `Info.plist` |

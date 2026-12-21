@@ -52,3 +52,4 @@ app.*.map.json
 
 # Firebase configuration, kept out of this public repo
 GoogleService-Info.plist
+lib/shared/sign_in/firebase_options.dart
