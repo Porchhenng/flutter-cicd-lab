@@ -2,10 +2,19 @@ name: Checks
 
 on:
   pull_request:
-    branches: [develop, master]
+    branches: [develop, master, 'qa/**', 'hotfix/**']
   push:
     branches: [develop]
   workflow_call:
+    inputs:
+      version:
+        description: Version shown inside the app. Empty means the one in pubspec.yaml.
+        type: string
+        default: ''
+      build:
+        description: Build number shown inside the app
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -124,7 +133,13 @@ jobs:
         run: flutter pub get --enforce-lockfile
 
       - name: Build
-        run: flutter build ios --simulator --debug
+        env:
+          VERSION: ${{ inputs.version }}
+          BUILD: ${{ inputs.build }}
+        run: |
+          flutter build ios --simulator --debug \
+            ${VERSION:+--build-name="$VERSION"} \
+            ${BUILD:+--build-number="$BUILD"}
 
       - name: Zip the app
         run: ditto -c -k --keepParent build/ios/iphonesimulator/Runner.app simulator-app.zip

@@ -26,6 +26,8 @@ Lesson 4 came before lesson 3, because we wanted to see the pipeline early.
 5. Open a pull request from `develop` into `master`. GitHub runs the checks again, plus the integration test.
 6. Merge into `master`. GitHub makes a mock delivery.
 
+To give testers a version before it reaches `master`, use a delivery name. Lesson 5 lists them.
+
 ## Lesson 1: the app
 
 The app has a login screen and a dashboard. Both screens know only the contract in `lib/shared/sign_in/sign_in_service.dart`. They do not know which service is behind it, so a fake can replace the real one.
@@ -112,6 +114,48 @@ xcrun simctl install booted Runner.app
 
 Merge into `develop` first, and only then from `develop` into `master`. A pull request merges what its branch contains when you press Merge. So if you merge into `master` first, the newest change from `develop` is left behind.
 
+### Delivery names
+
+The easiest way to choose the version yourself is the button on GitHub:
+
+1. Open Actions, then Delivery, then "Run workflow".
+2. Choose the branch, which can be a feature branch.
+3. Choose the target: `qa`, `dev`, `uat` or `pre-release`.
+4. Type the version, such as `1.4.0`, and press the button.
+
+GitHub makes the name and adds the build number for `qa` and `pre-release`, such as `qa/v1.4.0-25`. The app shows the same version. The button appears only after this workflow file is in `master`.
+
+A push can also start a delivery:
+
+| You push | Version that testers get |
+|---|---|
+| Tag `pre-release/v1.0.0-23` | `pre-release/v1.0.0-23` |
+| Tag `qa/v1.0.0-23` | `qa/v1.0.0-23` |
+| Tag `uat/v1.0.0` | `uat/v1.0.0` |
+| Tag `dev/v1.0.0` | `dev/v1.0.0` |
+| A push or merge to a `qa/...` or `hotfix/...` branch | `qa/v`, the version in `pubspec.yaml`, and the run number, such as `qa/v1.0.0-24` |
+
+```sh
+git tag qa/v1.0.0-23
+git push origin qa/v1.0.0-23
+```
+
+A tag in any other format starts nothing. A `uat` or `dev` name has no build number, so you can use it once for each version. GitHub runs the workflow file from the commit that you tag or the branch that you choose, so an older branch needs the newest `develop` first.
+
+You can have many `qa/...` and `hotfix/...` branches at the same time. Each push makes its own delivery for QA, and the release title says which branch it came from, such as `qa/v1.0.0-24 from qa/login`.
+
+To test several features together, merge them into one `qa/...` branch on your computer and push once:
+
+```sh
+git switch -c qa/december-features develop
+git merge feature/one
+git merge feature/two
+git merge feature/three
+git push -u origin qa/december-features
+```
+
+Do not create a branch called only `qa` or `hotfix`. Git then refuses every branch that starts with `qa/` or `hotfix/`. Do not give a branch a version name such as `qa/v1.0.0-23`, because Git cannot tell it from the tag.
+
 ## Lesson 6: real Google sign-in
 
 The app now signs in with a real Google account through Firebase. `lib/shared/sign_in/firebase_sign_in_service.dart` follows the same contract as the fake, so the screens did not change. The automatic tests still use the fake.
@@ -141,4 +185,5 @@ Restrict the API key in the Google Cloud console, so that it works only for this
 | One exact Flutter version in `.fvmrc` | Your Mac and GitHub then use the same version |
 | No coverage target | A percentage is easy to reach with weak tests |
 | Two workflow files, one for checks and one for delivery | Checks run on code that nobody approved yet, so they must not be able to publish |
+| Delivery names that start with the target, such as `qa/v1.0.0-23` | Testers can get a feature before it reaches `master`, and the name says who it is for |
 | Firebase settings in a GitHub secret, the client ID in `Info.plist` | GitHub's secret scanning reports the API key in a public repo. The client ID must be in `Info.plist` |
