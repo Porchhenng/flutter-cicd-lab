@@ -24,9 +24,9 @@ Lesson 4 came before lesson 3, because we wanted to see the pipeline early.
 3. Push. The hook runs the tests and then the simulator build.
 4. Open a pull request into `develop`. GitHub runs the same checks, and a failed test blocks the merge.
 5. Open a pull request from `develop` into `master`. GitHub runs the checks again, plus the integration test.
-6. Merge into `master`. GitHub makes a mock delivery.
+6. Merge into `master`.
 
-To give testers a version before it reaches `master`, run `./deliver`. Lesson 5 explains it.
+To give people a version after a merge, pull the branch on a Mac and run `./deliver`. Lesson 5 explains it. The titles of the pull requests give the version, so start each title with a type, such as `feat: dark mode` or `fix: login button`.
 
 ## Lesson 1: the app
 
@@ -97,17 +97,12 @@ The integration test in `integration_test/sign_in_test.dart` runs the app in a s
 
 ## Lesson 5: mock delivery
 
-`.github/workflows/deliver.yml` starts after a merge into `master`. It calls `checks.yml`, so the commands stay in one place. When the checks pass, it publishes the same app that they built, as a numbered GitHub pre-release.
+A mock delivery is a numbered GitHub release with the simulator app. The rules for the names are in the [standard](version-standard.md). This lesson shows how to use them here.
 
-1. Replace the five `TODO` words in `deliver.yml`. The comment above each part explains what it needs.
-2. Commit, push, and open a pull request into `develop`.
-3. Merge `develop` into `master`, and see the first delivery appear.
-4. Download that version and install it in your simulator, as a tester does.
-
-The first delivery was `v1.0.0-build.1`. A tester installs a version like this:
+A tester installs a version like this:
 
 ```sh
-gh release download v1.0.0-build.1 --repo Porchhenng/flutter-cicd-lab
+gh release download qa/v1.0.0-6 --repo Porchhenng/flutter-cicd-lab
 ditto -x -k simulator-app.zip .
 xcrun simctl install booted Runner.app
 ```
@@ -116,56 +111,95 @@ Merge into `develop` first, and only then from `develop` into `master`. A pull r
 
 ### Deliver from your Mac
 
-GitHub sometimes has no free Mac, and then a delivery waits or stops. This command builds the app on your own Mac and publishes it on the same kind of release page:
+GitHub sometimes has no free Mac, so your own Mac builds the app. You need Node and the GitHub command `gh`. After a merge into a branch of a target:
 
 ```sh
+git switch qa/december
+git pull
 ./deliver
 ```
 
-It pushes your branch, so the push hook runs the tests and the build. Then it makes the name, such as `qa/v1.0.0-24`, and uploads the app. The version comes from `pubspec.yaml`, and the build number is the next free one. You can also choose the target and the version:
+You type no target, version or number. `./deliver` does these steps:
+
+1. It takes the target from the branch. `develop` is for dev, and `master` is for production.
+2. It closes a lock, so that nobody else delivers the same merge at the same time.
+3. It works out the version from the titles of the pull requests.
+4. It claims the next build number with a small tag, such as `build/7`.
+5. It runs the tests and builds the app with this version and build number inside.
+6. It publishes the app under its name, such as `qa/v1.0.0-7`, and opens the lock.
+
+To try it first, add `--dry-run`. It shows the name, runs the tests and builds the app, but it sends nothing to GitHub. It also works before you commit.
+
+On a branch without a target, such as `feature/login`, name the target yourself. As an exception, you can also type a version:
 
 ```sh
-./deliver uat
-./deliver qa 1.4.0
+./deliver qa
+./deliver uat 2.0.0
 ```
 
-To test several features together, merge them into one `qa/...` branch and deliver once:
+### Deliver after each pull
+
+If you do not want to run the command, let Git run it after each pull that brings new commits:
 
 ```sh
-git switch -c qa/december-features develop
-git merge feature/one
-git merge feature/two
-git merge feature/three
-./deliver
+git config deliver.afterPull true
 ```
 
-A normal `git push` publishes nothing. For a `qa/...` or `hotfix/...` branch, GitHub runs the checks after the push.
+This is only for your copy of the project. The pull then takes longer, because it tests, builds and publishes. If a delivery fails, run `./deliver` yourself, because a second pull has nothing new.
+
+If you turned on the hooks before December 2026, run `lefthook install` again.
+
+### The release page
+
+If you do not want to type a command, open the release page:
+
+```sh
+./deliver --page
+```
+
+It runs only on your Mac. You choose the target, see the version and the name, and start a dry run. "Release" stays locked until a dry run of the same target, version and commit passes. The page runs `./deliver` for you, so both ways give the same result.
+
+To add a target, such as `sit`, press "Add" on the page, or type this command:
+
+```sh
+tool/targets.sh add sit
+```
+
+Both ways change the `options` line in `deliver.yml`, which is the only list of targets. `./deliver`, the page and the button all read it. Commit the file before you release. The button on GitHub shows the new target after the change is in `master`. To remove a target, delete its name from that line.
+
+### Test several features together
+
+Make one branch for the round, and merge the features into it with pull requests:
+
+```sh
+git switch -c qa/december develop
+git push -u origin qa/december
+```
+
+When qa is finished, open a pull request from `qa/december` into `uat/december`, and merge it with a merge commit. Then deliver again. uat gets its own build, even if the code is the same.
 
 ### Deliver from GitHub
 
 A person without a Mac can use the button:
 
 1. Open Actions, then Delivery, then "Run workflow".
-2. Choose the branch, which can be a feature branch.
-3. Choose the target: `qa`, `dev`, `uat` or `pre-release`.
-4. Type the version, such as `1.4.0`, and press the button.
+2. Choose the branch.
+3. Choose the target, such as `qa` or `uat`.
+4. Leave the version empty, and press the button.
 
-The button appears only after this workflow file is in `master`. A merge into `master` or a pushed tag also starts a delivery on GitHub.
+The button needs a free Mac at GitHub, so it can fail. It then publishes nothing. A push, a merge or a tag does not start a delivery on GitHub.
 
-### Delivery names
+### The naming rule
 
-| Target | Name | Can you repeat a version? |
-|---|---|---|
-| `qa` | `qa/v1.0.0-24` | Yes, the build number goes up |
-| `pre-release` | `pre-release/v1.0.0-24` | Yes, the build number goes up |
-| `uat` | `uat/v1.0.0` | No |
-| `dev` | `dev/v1.0.0` | No |
+`tool/version.mjs` holds the whole rule, and nothing else makes a name. `tool/version.test.mjs` tests it with small Git repositories on your computer:
 
-A tag in any other format starts nothing. GitHub runs the workflow file from the commit that you tag or the branch that you choose, so an older branch needs the newest `develop` first.
+```sh
+node --test tool/version.test.mjs
+```
 
-The release title says which branch the app came from, such as `qa/v1.0.0-24 from qa/login`. You can have many `qa/...` and `hotfix/...` branches at the same time.
+The settings at the top of `tool/version.mjs` are the parts that are different in each project.
 
-Do not create a branch called only `qa` or `hotfix`. Git then refuses every branch that starts with `qa/` or `hotfix/`. Do not give a branch a version name such as `qa/v1.0.0-23`, because Git cannot tell it from the tag.
+Do not create a branch called only `qa` or `uat`. Git then refuses every branch that starts with `qa/` or `uat/`. Do not give a branch a version name such as `qa/v1.0.0-23`, because Git cannot tell it from the tag.
 
 ## Lesson 6: real Google sign-in
 
@@ -197,6 +231,9 @@ Restrict the API key in the Google Cloud console, so that it works only for this
 | No coverage target | A percentage is easy to reach with weak tests |
 | Two workflow files, one for checks and one for delivery | Checks run on code that nobody approved yet, so they must not be able to publish |
 | Delivery names that start with the target, such as `qa/v1.0.0-23` | Testers can get a feature before it reaches `master`, and the name says who it is for |
+| The branch gives the target, and the pull request titles give the version | Nobody types a name or a number |
+| A delivery claims its build number and closes a lock before it builds | In a trial on 24 December 2026, two people published the same merge at the same time |
+| No own Mac works as a GitHub runner | This repo is public, and a stranger could try to run code on that Mac |
 | Only "Tests" is required for a merge, for now | The other two checks need a GitHub Mac, and there was often none free. To require them again, add "iPhone simulator build" and "Integration test" to the "Checks must pass" rule |
 | `./deliver` builds on your own Mac | GitHub had no free Mac for four tries in a row on 23 and 24 December 2026. The app then comes from your computer, so GitHub's checks still matter |
 | Firebase settings in a GitHub secret, the client ID in `Info.plist` | GitHub's secret scanning reports the API key in a public repo. The client ID must be in `Info.plist` |

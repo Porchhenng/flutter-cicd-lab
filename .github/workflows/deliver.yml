@@ -1,23 +1,17 @@
 name: Delivery
 
+# The button for a person without a Mac. On a Mac, run ./deliver.
 on:
-  push:
-    branches: [master]
-    tags:
-      - 'pre-release/v[0-9]+.[0-9]+.[0-9]+-[0-9]+'
-      - 'qa/v[0-9]+.[0-9]+.[0-9]+-[0-9]+'
-      - 'uat/v[0-9]+.[0-9]+.[0-9]+'
-      - 'dev/v[0-9]+.[0-9]+.[0-9]+'
-
   workflow_dispatch:
     inputs:
       target:
         description: Who is this version for?
         type: choice
+        # The only list of targets. Keep it on one line, because tool/targets.sh reads it.
         options: [qa, dev, uat, pre-release]
         required: true
       version:
-        description: Version, such as 1.4.0. Leave it empty to use the one in pubspec.yaml.
+        description: Leave it empty. Type a version, such as 2.0.0, only as an exception.
         type: string
 
 permissions:
@@ -28,69 +22,59 @@ jobs:
     name: Choose the version name
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # The claim of a build number is a tag.
+    permissions:
+      contents: write
     outputs:
       tag: ${{ steps.name.outputs.tag }}
       version: ${{ steps.name.outputs.version }}
       build: ${{ steps.name.outputs.build }}
-      published: ${{ steps.name.outputs.published }}
+      previous: ${{ steps.name.outputs.previous }}
+      lock: ${{ steps.lock.outputs.key }}
     steps:
       - name: Get the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The version comes from the whole history since the last production version.
+          fetch-depth: 0
+
+      - name: Let only one delivery of this code run
+        id: lock
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          key=$(node tool/version.mjs lock "$TARGET")
+          echo "key=$key" >> "$GITHUB_OUTPUT"
 
       - name: Make the name
         id: name
         env:
           TARGET: ${{ inputs.target }}
           CHOSEN_VERSION: ${{ inputs.version }}
-          GH_TOKEN: ${{ github.token }}
         run: |
-          version="${CHOSEN_VERSION#v}"
-          if [ -z "$version" ]; then
-            version=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
-          fi
-          build=$(tool/next_build_number.sh)
-
-          case "$GITHUB_EVENT_NAME:$GITHUB_REF_TYPE:$GITHUB_REF_NAME" in
-            workflow_dispatch:*)
-              case "$TARGET" in
-                qa | pre-release) tag="$TARGET/v$version-$build" ;;
-                *) tag="$TARGET/v$version" ;;
-              esac ;;
-            push:tag:*)
-              tag="$GITHUB_REF_NAME"
-              version="${tag#*/v}"
-              case "$version" in *-*) build="${version#*-}" ;; esac
-              version="${version%%-*}" ;;
-            *) tag="v$version-build.$build" ;;
-          esac
-
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::The version must look like 1.4.0, but it is '$version'."
+          typed="${CHOSEN_VERSION#v}"
+          published=$(node tool/version.mjs published "$TARGET" ${typed:+"$typed"})
+          if [ -n "$published" ]; then
+            echo "::error::This code is published already as $published."
             exit 1
           fi
-          if [ "$GITHUB_REF_TYPE" != tag ] && [ -n "$(git ls-remote origin "refs/tags/$tag")" ]; then
-            echo "::error::$tag already exists. Choose a higher version."
-            exit 1
-          fi
-
-          # ./deliver makes the release and its tag together, so that tag needs no second delivery.
-          published=false
-          if [ "$GITHUB_REF_TYPE" = tag ] && gh release view "$tag" >/dev/null 2>&1; then
-            published=true
-          fi
+          version="${typed:-$(node tool/version.mjs version)}"
+          node tool/version.mjs name "$TARGET" "$version" 1
+          build=$(node tool/version.mjs claim)
+          tag=$(node tool/version.mjs name "$TARGET" "$version" "$build")
+          previous=$(node tool/version.mjs previous "$TARGET")
 
           {
-            echo "published=$published"
             echo "tag=$tag"
             echo "version=$version"
             echo "build=$build"
+            echo "previous=$previous"
           } >> "$GITHUB_OUTPUT"
           echo "This delivery is $tag" >> "$GITHUB_STEP_SUMMARY"
 
   checks:
     name: checks
     needs: name
-    if: needs.name.outputs.published == 'false'
     uses: ./.github/workflows/checks.yml
     with:
       version: ${{ needs.name.outputs.version }}
@@ -117,13 +101,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.name.outputs.tag }}
+          PREVIOUS: ${{ needs.name.outputs.previous }}
         run: |
-          title="$TAG"
-          if [ "$GITHUB_REF_TYPE" = branch ] && [ "$GITHUB_REF_NAME" != master ]; then
-            title="$TAG from $GITHUB_REF_NAME"
-          fi
           gh release create "$TAG" simulator-app.zip \
             --target "$GITHUB_SHA" \
-            --title "$title" \
-            --generate-notes \
+            --title "$TAG from $GITHUB_REF_NAME" \
+            --generate-notes ${PREVIOUS:+--notes-start-tag "$PREVIOUS"} \
             --prerelease
+
+  unlock:
+    name: Open the lock
+    needs: [name, checks, deliver]
+    if: always() && needs.name.outputs.lock != ''
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Get the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Open the lock
+        env:
+          KEY: ${{ needs.name.outputs.lock }}
+        run: node tool/version.mjs unlock "$KEY"

@@ -17,5 +17,13 @@ A delivery that stops at an installable simulator version, with no real tester p
 _Avoid_: Fake deploy, test deploy
 
 **Release**:
-Publishing a version to the public in an app store. This project does not do releases.
+A version approved for the public. How it reaches an app store is a separate subject.
 _Avoid_: Deploy, delivery
+
+**Target**:
+Who or what a version is for, such as qa, uat or production.
+_Avoid_: Environment, stage
+
+**Round**:
+A set of features that testers check together and that moves from target to target as one, such as the December round.
+_Avoid_: Sprint, batch

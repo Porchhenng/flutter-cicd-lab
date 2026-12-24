@@ -12,6 +12,10 @@ pre-commit:
 pre-push:
   piped: true
   jobs:
+    - name: naming rule
+      run: node --test tool/version.test.mjs
+      fail_text: The naming rule is broken, so nothing was pushed.
+
     - name: tests
       run: fvm flutter test
       fail_text: A test failed, so nothing was pushed.
@@ -19,3 +23,9 @@ pre-push:
     - name: iPhone simulator build
       run: fvm flutter build ios --simulator --debug $DELIVER_FLAGS
       fail_text: The build failed, so nothing was pushed.
+
+post-merge:
+  jobs:
+    - name: delivery
+      run: tool/after_pull.sh
+      fail_text: Nothing was delivered. Run ./deliver to try again.

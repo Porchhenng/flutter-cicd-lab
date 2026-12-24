@@ -1,9 +1,11 @@
 #!/bin/bash
-# Builds the app on this Mac and publishes it for testers.
+# Builds the app on this Mac and publishes it.
 #
-#   ./deliver              for QA, with the version in pubspec.yaml
-#   ./deliver uat          for another target: qa, pre-release, uat or dev
-#   ./deliver qa 1.4.0     with a version that you choose
+#   ./deliver              the branch gives the target, and the pull request titles give the version
+#   ./deliver qa           for another target. tool/targets.sh prints them all
+#   ./deliver qa 2.0.0     with a version that you choose, as an exception
+#   ./deliver --dry-run    shows the name, tests and builds, but sends nothing to GitHub
+#   ./deliver --page       opens a page where you choose the target and the version
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -11,48 +13,107 @@ stop() {
   echo "Nothing was published. $1" >&2
   exit 1
 }
+# Git gives up when a connection sends nothing for 30 seconds. Without this it can wait forever.
+export GIT_HTTP_LOW_SPEED_LIMIT=1 GIT_HTTP_LOW_SPEED_TIME=30
 
-target="${1:-qa}"
-version="${2:-$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)}"
-version="${version#v}"
+rule() { node tool/version.mjs "$@"; }
+
+target=""
+typed=""
+dry_run=no
+for word in "$@"; do
+  case "$word" in
+    --dry-run) dry_run=yes ;;
+    --page) exec fvm dart tool/release_page/server.dart ;;
+    -*) stop "There is no option $word. The options are --dry-run and --page." ;;
+    *)
+      if [ -z "$target" ]; then target="$word"
+      elif [ -z "$typed" ]; then typed="${word#v}"
+      else stop "Give only a target and a version, such as: ./deliver qa 1.4.0"
+      fi ;;
+  esac
+done
 branch=$(git branch --show-current)
 app=build/ios/iphonesimulator/Runner.app
 
 [ "$(uname)" = Darwin ] || stop "Only a Mac can build the iPhone app."
+command -v node >/dev/null || stop "Install Node first. The naming rule needs it."
 [ -n "$branch" ] || stop "Switch to a branch first."
-[ -z "$(git status --porcelain)" ] || stop "Commit your changes first, so that testers get exactly what is on GitHub."
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "The version must look like 1.4.0, but it is '$version'."
-gh auth status >/dev/null 2>&1 || stop "Sign in to GitHub first. Run: gh auth login"
+if [ -z "$target" ]; then
+  target=$(rule target "$branch" 2>/dev/null) || stop "$branch does not belong to a target. Name one, such as: ./deliver qa"
+fi
+[ "$target" != production ] || [ "$(rule target "$branch" 2>/dev/null)" = production ] ||
+  stop "A production version comes only from the production branch, not from $branch."
 
-build=$(tool/next_build_number.sh)
-case "$target" in
-  qa | pre-release) tag="$target/v$version-$build" ;;
-  uat | dev) tag="$target/v$version" ;;
-  *) stop "The target must be qa, pre-release, uat or dev, but it is '$target'." ;;
-esac
-[ -z "$(git ls-remote origin "refs/tags/$tag")" ] || stop "$tag already exists. Choose a higher version."
+if [ "$dry_run" = no ]; then
+  [ -z "$(git status --porcelain)" ] || stop "Commit your changes first, so that testers get exactly what is on GitHub."
+  gh auth status >/dev/null 2>&1 || stop "Sign in to GitHub first. Run: gh auth login"
+  if [ -n "$(git ls-remote origin "refs/heads/$branch")" ]; then
+    git fetch -q origin "refs/heads/$branch"
+    git merge-base --is-ancestor FETCH_HEAD HEAD || stop "GitHub has newer work on $branch. Run: git pull"
+  fi
+fi
 
-echo "Preparing $tag from $branch"
+folder=$(mktemp -d)
+lock=""
+clean_up() {
+  rm -rf "$folder"
+  [ -z "$lock" ] || rule unlock "$lock" >/dev/null || echo "The lock for this delivery is still closed." >&2
+}
+trap clean_up EXIT
+
+if [ "$dry_run" = no ]; then
+  # Two people can deliver the same merge at the same moment. The lock lets only one of them continue.
+  lock=$(rule lock "$target") || stop "Look at the message above."
+  published=$(rule published "$target" ${typed:+"$typed"}) || stop "The versions on GitHub could not be read."
+  [ -z "$published" ] || stop "This code is published already as $published."
+fi
+
+version="${typed:-$(rule version)}" || stop "The version could not be worked out."
+# The name is tried with build 1 first, so a wrong target or version does not use up a number.
+rule name "$target" "$version" 1 >/dev/null || stop "The name is not possible."
+if [ "$dry_run" = yes ]; then build=$(rule next); else build=$(rule claim); fi || stop "There is no build number."
+tag=$(rule name "$target" "$version" "$build") || stop "The name is not possible."
+
+echo "Preparing $tag from $branch, build $build"
+
+test_and_build() {
+  fvm flutter test || stop "A test failed."
+  fvm flutter build ios --simulator --debug $DELIVER_FLAGS || stop "The build failed."
+}
 
 # The push hook runs the tests and builds the app. It reads DELIVER_FLAGS from lefthook.yml.
 # The old app goes first, so an app that is there after the push is a new one.
 rm -rf "$app"
 export DELIVER_FLAGS="--build-name=$version --build-number=$build"
+
+if [ "$dry_run" = yes ]; then
+  test_and_build
+  echo "Dry run: nothing was sent to GitHub. The name would be $tag."
+  echo "The app is in $app"
+  exit 0
+fi
+
 git push -u origin "refs/heads/$branch" || stop "The push did not work."
 
 # Git skips the hook when there is nothing new to push.
 if [ ! -d "$app" ]; then
-  fvm flutter test || stop "A test failed."
-  fvm flutter build ios --simulator --debug $DELIVER_FLAGS || stop "The build failed."
+  test_and_build
 fi
 
-folder=$(mktemp -d)
-trap 'rm -rf "$folder"' EXIT
 ditto -c -k --keepParent "$app" "$folder/simulator-app.zip"
 
+notes=(--generate-notes)
+before=$(rule previous "$target") || stop "The versions on GitHub could not be read."
+[ -z "$before" ] || notes+=(--notes-start-tag "$before")
+if [ "$target" = production ]; then
+  title="$tag, build $build"
+else
+  title="$tag from $branch"
+  notes+=(--prerelease)
+fi
 gh release create "$tag" "$folder/simulator-app.zip" \
   --target "$(git rev-parse HEAD)" \
-  --title "$tag from $branch" \
-  --generate-notes \
-  --prerelease || stop "The upload failed. Run the same command again."
+  --title "$title" \
+  "${notes[@]}" || stop "The upload failed. Run the same command again."
 echo "Published $tag"
