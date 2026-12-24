@@ -156,7 +156,23 @@ test('a claim stops when the server refuses it', () => {
   chmodSync(hook, 0o755);
   const it = all('claim');
   assert.equal(it.status, 1);
-  assert.match(it.stderr, /could not be claimed/);
+  assert.match(it.stderr, /could not be made/);
+});
+
+test('only one of many deliveries of the same commit gets the lock', async () => {
+  const { home, all, rule } = project();
+  const copies = Array.from({ length: 6 }, (_, i) => join(home, `copy${i}`));
+  for (const copy of copies) execFileSync('git', ['clone', '-q', join(home, 'origin.git'), copy], { env, stdio: 'pipe' });
+  const results = await Promise.allSettled(copies.map(cwd => promisify(execFile)(process.execPath, ['tool/version.mjs', 'lock', 'qa'], { cwd, env })));
+  const won = results.filter(it => it.status === 'fulfilled');
+  assert.equal(won.length, 1);
+  assert.match(results.find(it => it.status === 'rejected').reason.stderr, /Another delivery/);
+  const uat = rule('lock', 'uat');
+  const key = won[0].value.stdout.trim();
+  assert.equal(all('unlock', uat.split(':')[0] + ':' + key.split(':')[1]).status, 1, 'a wrong key opens nothing');
+  assert.equal(all('lock', 'qa').status, 1);
+  rule('unlock', key);
+  rule('lock', 'qa');
 });
 
 test('a commit that is published already is found', () => {

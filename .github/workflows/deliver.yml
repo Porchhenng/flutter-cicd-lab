@@ -30,12 +30,21 @@ jobs:
       version: ${{ steps.name.outputs.version }}
       build: ${{ steps.name.outputs.build }}
       previous: ${{ steps.name.outputs.previous }}
+      lock: ${{ steps.lock.outputs.key }}
     steps:
       - name: Get the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The version comes from the whole history since the last production version.
           fetch-depth: 0
+
+      - name: Let only one delivery of this code run
+        id: lock
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          key=$(node tool/version.mjs lock "$TARGET")
+          echo "key=$key" >> "$GITHUB_OUTPUT"
 
       - name: Make the name
         id: name
@@ -99,3 +108,20 @@ jobs:
             --title "$TAG from $GITHUB_REF_NAME" \
             --generate-notes ${PREVIOUS:+--notes-start-tag "$PREVIOUS"} \
             --prerelease
+
+  unlock:
+    name: Open the lock
+    needs: [name, checks, deliver]
+    if: always() && needs.name.outputs.lock != ''
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Get the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Open the lock
+        env:
+          KEY: ${{ needs.name.outputs.lock }}
+        run: node tool/version.mjs unlock "$KEY"

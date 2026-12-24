@@ -5,6 +5,8 @@
 //   node tool/version.mjs version                    the next version, from the pull request titles
 //   node tool/version.mjs next                       shows the next build number, but does not take it
 //   node tool/version.mjs claim                      takes the next build number, so nobody else can get it
+//   node tool/version.mjs lock TARGET                lets only one delivery of this commit run, and prints a key
+//   node tool/version.mjs unlock KEY                 opens that lock again
 //   node tool/version.mjs name TARGET VERSION BUILD  the full name
 //   node tool/version.mjs published TARGET [VERSION] the name this commit has already, or nothing
 //   node tool/version.mjs previous TARGET            the version before this one, for the release notes
@@ -85,21 +87,45 @@ function nextVersion() {
   return `${major}.${minor}.${patch}`;
 }
 
-// Git makes a tag only if it does not exist yet, so two deliveries can never take the same number.
-function claim() {
+// Git makes a ref only if it does not exist yet, so of two computers only one can make it.
+function make(ref, commit) {
+  // The random text makes each one different. Git reports success for a second one that is exactly equal.
+  const text = `object ${commit}\ntype commit\ntag ${ref.split('/').slice(2).join('/')}\ntagger delivery <delivery@example.invalid> ${Math.floor(Date.now() / 1000)} +0000\n\n${randomBytes(16).toString('hex')}\n`;
+  const object = execFileSync('git', ['mktag'], { input: text, encoding: 'utf8' }).trim();
+  // The push hook tests and builds the app. This push sends no code of ours, so it skips the hook.
+  const push = spawnSync('git', ['push', '-q', '--no-verify', 'origin', `${object}:${ref}`], { encoding: 'utf8' });
+  if (push.status === 0) return object;
+  // It is normal that another delivery was first. Any other problem stops this one.
+  if (!git('ls-remote', 'origin', ref)) stop(`${ref} could not be made. ${push.stderr.trim()}`);
+  return undefined;
+}
+
+// A commit that GitHub has already, so that nothing else is sent.
+function commitOnGitHub() {
   git('fetch', '-q', '--no-tags', 'origin', 'HEAD');
-  const commit = git('rev-parse', 'FETCH_HEAD');
+  return git('rev-parse', 'FETCH_HEAD');
+}
+
+function lock(target) {
+  const ref = `refs/deliveries/${target}/${git('rev-parse', 'HEAD')}`;
+  const object = make(ref, commitOnGitHub());
+  return object ? `${object}:${ref}`
+    : stop(`Another delivery of this code for ${target} is running. If it stopped without an end, run: git push --no-verify origin :${ref}`);
+}
+
+function unlock(key) {
+  const [object, ref] = key.split(':');
+  // The lease makes sure that this opens only our own lock.
+  git('push', '-q', '--no-verify', `--force-with-lease=${ref}:${object}`, 'origin', `:${ref}`);
+  return 'The lock is open.';
+}
+
+function claim() {
+  const commit = commitOnGitHub();
   let build = highestBuild();
   for (let i = 0; i < 50; i++) {
     build += 1;
-    // The random text makes each claim different. Git reports success for a second tag that is exactly equal.
-    const text = `object ${commit}\ntype commit\ntag build/${build}\ntagger build <build@example.invalid> ${Math.floor(Date.now() / 1000)} +0000\n\nclaim ${randomBytes(16).toString('hex')}\n`;
-    const object = execFileSync('git', ['mktag'], { input: text, encoding: 'utf8' }).trim();
-    // The push hook tests and builds the app. A claim sends no code, so it skips the hook.
-    const push = spawnSync('git', ['push', '-q', '--no-verify', 'origin', `${object}:refs/tags/build/${build}`], { encoding: 'utf8' });
-    if (push.status === 0) return build;
-    // Only a number that is taken can be skipped. Any other problem stops the delivery.
-    if (!git('ls-remote', 'origin', `refs/tags/build/${build}`)) stop(`Build number ${build} could not be claimed. ${push.stderr.trim()}`);
+    if (make(`refs/tags/build/${build}`, commit)) return build;
   }
   return stop('There was no free build number after 50 tries.');
 }
@@ -136,6 +162,8 @@ const commands = {
   version: nextVersion,
   next: () => highestBuild() + 1,
   claim,
+  lock,
+  unlock,
   name,
   published,
   previous,
