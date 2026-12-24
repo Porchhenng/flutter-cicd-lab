@@ -22,21 +22,29 @@
   h2 { font-size: 1rem; margin: 0 0 .5rem; }
   header { grid-column: 1 / -1; margin-bottom: 2.25rem; }
   header p { margin: .375rem 0 0; color: var(--soft); }
-  code, output, pre, #version { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  code, output, pre, #version, #new { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
   fieldset { border: 0; margin: 0 0 1.5rem; padding: 0; min-width: 0; }
   legend, label[for] { font-weight: 600; padding: 0; margin-bottom: .5rem; display: block; }
-  .targets { display: flex; border: 1px solid var(--soft); border-radius: 8px; overflow: hidden; }
-  .targets label { flex: 1 1 auto; cursor: pointer; text-align: center; padding: .625rem .5rem; transition: background .15s; }
-  .targets label + label { border-left: 1px solid var(--line); }
+  .targets { display: flex; flex-wrap: wrap; gap: 1px; background: var(--line); border: 1px solid var(--soft);
+    border-radius: 8px; overflow: hidden; }
+  .targets label, .targets button { flex: 1 1 auto; cursor: pointer; text-align: center; padding: .625rem .75rem;
+    background: #fff; transition: background .15s; }
+  .targets button { border: 0; border-radius: 0; display: flex; align-items: center; justify-content: center; gap: .375rem; }
+  .targets button[aria-expanded=true] { background: var(--tint); }
+  .targets svg { width: .875rem; height: .875rem; }
   .targets label:hover { background: var(--tint); }
   .targets input { position: absolute; opacity: 0; }
   .targets label:has(:checked) { background: var(--ink); color: #fff; font-weight: 600; }
-  .targets:has(:focus-visible), input:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visible {
+  .targets:has(input:focus-visible), input:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visible {
     outline: 3px solid var(--orange); outline-offset: 2px; }
-  #version { width: 100%; font-size: 1.125rem; padding: .5625rem .75rem; color: inherit; background: #fff;
+  .targets button:focus-visible { outline-offset: -3px; }
+  #adding { margin-top: 1rem; }
+  #adding .row { display: flex; flex-wrap: wrap; gap: .5rem; }
+  #adding input { flex: 1 1 10rem; width: auto; min-width: 0; }
+  #version, #new { width: 100%; font-size: 1.125rem; padding: .5625rem .75rem; color: inherit; background: #fff;
     border: 1px solid var(--soft); border-radius: 8px; }
-  #version[aria-invalid=true] { border-color: var(--orange); }
+  [aria-invalid=true] { border-color: var(--orange); }
   .hint { margin: .375rem 0 0; color: var(--soft); font-size: .9375rem; min-height: 1.5em; }
   .hint.bad { color: var(--orange); }
 
@@ -74,8 +82,6 @@
     aside { margin-top: 2.5rem; }
   }
   @media (max-width: 26rem) {
-    .targets { flex-wrap: wrap; }
-    .targets label { flex-basis: 50%; border: 0 !important; }
     output { font-size: 1.375rem; }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -92,12 +98,20 @@
     <fieldset id="fields">
       <fieldset>
         <legend>Who gets it?</legend>
-        <div class="targets">
-          <label><input type="radio" name="target" value="qa" checked>qa</label>
-          <label><input type="radio" name="target" value="uat">uat</label>
-          <label><input type="radio" name="target" value="dev">dev</label>
-          <label><input type="radio" name="target" value="pre-release">pre-release</label>
+        <div class="targets" id="targets">
+          <button type="button" id="add" aria-expanded="false" aria-controls="adding">
+            <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg>Add
+          </button>
         </div>
+        <div id="adding" hidden>
+          <label for="new">New target</label>
+          <div class="row">
+            <input id="new" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20" aria-describedby="newhint">
+            <button type="button" id="save">Save</button>
+            <button type="button" id="cancel">Cancel</button>
+          </div>
+        </div>
+        <p class="hint" id="newhint" role="status" hidden></p>
       </fieldset>
       <label for="version">Which version?</label>
       <input id="version" autocomplete="off" spellcheck="false" inputmode="decimal" aria-describedby="hint">
@@ -130,10 +144,9 @@
 <script>
 const key = 'KEY_FROM_SERVER';
 const $ = id => document.getElementById(id);
-const targets = ['qa', 'uat', 'dev', 'pre-release'];
 let state = null, busy = false, tested = null;
 
-const target = () => document.querySelector('[name=target]:checked').value;
+const target = () => document.querySelector('[name=target]:checked')?.value;
 const version = () => $('version').value.trim().replace(/^v/, '');
 const valid = () => /^\d+\.\d+\.\d+$/.test(version());
 const name = () => `${target()}/v${version()}-${state.build}`;
@@ -160,8 +173,56 @@ function draw() {
     : 'Do a dry run first. It tests and builds, but sends nothing to GitHub.';
 }
 
+function drawTargets(chosen) {
+  document.querySelectorAll('#targets label').forEach(label => label.remove());
+  $('add').before(...state.targets.map(t => {
+    const label = document.createElement('label'), input = document.createElement('input');
+    Object.assign(input, { type: 'radio', name: 'target', value: t, checked: t === chosen });
+    label.append(input, t);
+    return label;
+  }));
+  if (!target()) document.querySelector('[name=target]').checked = true;
+}
+
+function openAdd(open) {
+  $('adding').hidden = !open;
+  $('add').setAttribute('aria-expanded', open);
+  $('new').value = '';
+  hintNew(open ? 'Use small letters, such as sit or client-demo.' : '');
+  (open ? $('new') : $('add')).focus();
+}
+
+function hintNew(text, bad = false) {
+  $('newhint').hidden = !text;
+  $('newhint').textContent = text;
+  $('newhint').className = bad ? 'hint bad' : 'hint';
+  $('new').setAttribute('aria-invalid', bad);
+}
+
+async function addTarget() {
+  const added = $('new').value.trim();
+  $('save').disabled = true;
+  try {
+    const answer = await fetch('/targets', {
+      method: 'POST', headers: { 'x-key': key, 'content-type': 'application/json' }, body: JSON.stringify({ name: added }),
+    });
+    if (!answer.ok) throw new Error((await answer.json()).error);
+    await load();
+    drawTargets(added);
+    $('result').hidden = true;
+    draw();
+    openAdd(false);
+    document.querySelector('[name=target]:checked').focus();
+    hintNew(`Added ${added} to deliver.yml. Commit that file before you release.`);
+  } catch (error) {
+    hintNew(error.message, true);
+    $('new').focus();
+  }
+  $('save').disabled = false;
+}
+
 function drawLatest() {
-  $('latest').replaceChildren(...targets.map(t => {
+  $('latest').replaceChildren(...state.targets.map(t => {
     const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
     dt.textContent = t;
     const it = state.latest[t];
@@ -190,6 +251,7 @@ async function load() {
     const first = !state;
     state = data;
     if (first) $('version').value = state.version;
+    drawTargets(target());
     drawLatest();
     draw();
   } catch (error) {
@@ -242,6 +304,14 @@ async function run(release) {
 
 $('form').addEventListener('input', () => { if (tested !== choice()) $('result').hidden = true; draw(); });
 $('form').addEventListener('submit', event => { event.preventDefault(); if (!$('dry').disabled) run(false); });
+$('add').addEventListener('click', () => openAdd($('adding').hidden));
+$('cancel').addEventListener('click', () => openAdd(false));
+$('save').addEventListener('click', addTarget);
+$('new').addEventListener('input', event => { event.stopPropagation(); hintNew('Use small letters, such as sit or client-demo.'); });
+$('new').addEventListener('keydown', event => {
+  if (event.key === 'Enter') { event.preventDefault(); if (!$('save').disabled) addTarget(); }
+  if (event.key === 'Escape') openAdd(false);
+});
 $('release').addEventListener('click', () => run(true));
 addEventListener('focus', () => { if (!busy) load(); });
 load();

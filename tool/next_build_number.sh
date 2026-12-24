@@ -4,6 +4,6 @@
 set -euo pipefail
 
 highest=$(git ls-remote --tags origin |
-  sed -nE 's#^.*refs/tags/((qa|pre-release|uat|dev)/v[0-9]+\.[0-9]+\.[0-9]+-|v[0-9]+\.[0-9]+\.[0-9]+-build\.)([0-9]+)$#\3#p' |
+  sed -nE 's#^.*refs/tags/([^/]+/v[0-9]+\.[0-9]+\.[0-9]+-|v[0-9]+\.[0-9]+\.[0-9]+-build\.)([0-9]+)$#\2#p' |
   sort -n | tail -1)
 echo $((${highest:-0} + 1))

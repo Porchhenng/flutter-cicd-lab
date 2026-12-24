@@ -2,7 +2,7 @@
 # Builds the app on this Mac and publishes it for testers.
 #
 #   ./deliver              for QA, with the version in pubspec.yaml
-#   ./deliver uat          for another target: qa, pre-release, uat or dev
+#   ./deliver uat          for another target. tool/targets.sh prints them all
 #   ./deliver qa 1.4.0     with a version that you choose
 #   ./deliver --dry-run    shows the name, tests and builds, but sends nothing to GitHub
 #   ./deliver --page       opens a page where you choose the target and the version
@@ -41,11 +41,10 @@ app=build/ios/iphonesimulator/Runner.app
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "The version must look like 1.4.0, but it is '$version'."
 [ "$dry_run" = yes ] || gh auth status >/dev/null 2>&1 || stop "Sign in to GitHub first. Run: gh auth login"
 
+targets=$(tool/targets.sh)
+grep -qxF -e "$target" <<<"$targets" || stop "The target must be one of these: $(echo $targets). It is '$target'."
 build=$(tool/next_build_number.sh)
-case "$target" in
-  qa | pre-release | uat | dev) tag="$target/v$version-$build" ;;
-  *) stop "The target must be qa, pre-release, uat or dev, but it is '$target'." ;;
-esac
+tag="$target/v$version-$build"
 [ -z "$(git ls-remote origin "refs/tags/$tag")" ] || stop "$tag already exists. Run the same command again."
 
 echo "Preparing $tag from $branch"
