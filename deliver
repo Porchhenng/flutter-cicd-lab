@@ -13,6 +13,9 @@ stop() {
   echo "Nothing was published. $1" >&2
   exit 1
 }
+# Git gives up when a connection sends nothing for 30 seconds. Without this it can wait forever.
+export GIT_HTTP_LOW_SPEED_LIMIT=1 GIT_HTTP_LOW_SPEED_TIME=30
+
 rule() { node tool/version.mjs "$@"; }
 
 target=""

@@ -175,6 +175,24 @@ test('only one of many deliveries of the same commit gets the lock', async () =>
   rule('lock', 'qa');
 });
 
+test('a connection that dies does not block forever, and a lost answer is not a lost lock', () => {
+  const { home, work, git } = project();
+  const real = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+  mkdirSync(join(home, 'bin'));
+  // This git makes the ref, and then its first push never answers.
+  writeFileSync(join(home, 'bin/git'), `#!/bin/bash
+if [ "$1" = push ] && [ ! -e "${home}/hung" ]; then touch "${home}/hung"; "${real}" "$@"; exec sleep 60; fi
+exec "${real}" "$@"
+`);
+  chmodSync(join(home, 'bin/git'), 0o755);
+  const it = spawnSync(process.execPath, ['tool/version.mjs', 'lock', 'qa'], {
+    cwd: work, encoding: 'utf8', env: { ...env, PATH: `${join(home, 'bin')}:${env.PATH}`, DELIVER_TIMEOUT: '2' },
+  });
+  assert.equal(it.status, 0, it.stderr);
+  const [object, ref] = it.stdout.trim().split(':');
+  assert.ok(git('ls-remote', 'origin', ref).startsWith(object));
+});
+
 test('a commit that is published already is found', () => {
   const { rule, commit, tag } = project();
   assert.equal(rule('published', 'qa'), '');

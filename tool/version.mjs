@@ -29,6 +29,18 @@ function run(command, ...words) {
 }
 const git = (...words) => run('git', ...words);
 
+// Git waits forever for a connection that died. These limits stop it, and most problems are gone at the next try.
+const limit = Number(process.env.DELIVER_TIMEOUT ?? 30) * 1000;
+const send = (...words) => spawnSync('git', words, { encoding: 'utf8', timeout: limit, killSignal: 'SIGKILL', maxBuffer: 1e8 });
+function online(...words) {
+  let last;
+  for (let i = 0; i < 3; i++) {
+    last = send(...words);
+    if (last.status === 0) return last.stdout.trim();
+  }
+  return stop(`GitHub did not answer well. ${last.stderr.trim()}`.trim());
+}
+
 function stop(text) {
   console.error(text);
   process.exit(1);
@@ -37,7 +49,7 @@ function stop(text) {
 // Every tag on GitHub, with the commit that it marks.
 function tags() {
   const found = new Map();
-  for (const line of git('ls-remote', '--tags', 'origin').split('\n').filter(Boolean)) {
+  for (const line of online('ls-remote', '--tags', 'origin').split('\n').filter(Boolean)) {
     const [commit, ref] = line.split('\t');
     // An annotated tag has a second line that ends in ^{}, and only that line has the commit.
     found.set(ref.replace('refs/tags/', '').replace('^{}', ''), commit);
@@ -68,7 +80,7 @@ function nextVersion() {
   const production = tagsOf('production', tags()).at(-1);
   if (!production) return projectVersion() ?? stop('The project has no version yet.');
   if (git('rev-parse', '--is-shallow-repository') === 'true') stop('This copy has only a part of the Git history.');
-  git('fetch', '-q', '--no-tags', 'origin', `refs/tags/${production.name}`);
+  online('fetch', '-q', '--no-tags', 'origin', `refs/tags/${production.name}`);
 
   let [major, minor, patch] = parts(production.name);
   let size = 'fix';
@@ -93,16 +105,20 @@ function make(ref, commit) {
   const text = `object ${commit}\ntype commit\ntag ${ref.split('/').slice(2).join('/')}\ntagger delivery <delivery@example.invalid> ${Math.floor(Date.now() / 1000)} +0000\n\n${randomBytes(16).toString('hex')}\n`;
   const object = execFileSync('git', ['mktag'], { input: text, encoding: 'utf8' }).trim();
   // The push hook tests and builds the app. This push sends no code of ours, so it skips the hook.
-  const push = spawnSync('git', ['push', '-q', '--no-verify', 'origin', `${object}:${ref}`], { encoding: 'utf8' });
-  if (push.status === 0) return object;
-  // It is normal that another delivery was first. Any other problem stops this one.
-  if (!git('ls-remote', 'origin', ref)) stop(`${ref} could not be made. ${push.stderr.trim()}`);
-  return undefined;
+  let push;
+  for (let i = 0; i < 3; i++) {
+    push = send('push', '-q', '--no-verify', 'origin', `${object}:${ref}`);
+    if (push.status === 0) return object;
+    // The answer can be lost after GitHub made the ref, so look at whose it is.
+    const [owner] = online('ls-remote', 'origin', ref).split('\t');
+    if (owner) return owner === object ? object : undefined;
+  }
+  return stop(`${ref} could not be made. ${push.stderr.trim()}`.trim());
 }
 
 // A commit that GitHub has already, so that nothing else is sent.
 function commitOnGitHub() {
-  git('fetch', '-q', '--no-tags', 'origin', 'HEAD');
+  online('fetch', '-q', '--no-tags', 'origin', 'HEAD');
   return git('rev-parse', 'FETCH_HEAD');
 }
 
@@ -116,8 +132,14 @@ function lock(target) {
 function unlock(key) {
   const [object, ref] = key.split(':');
   // The lease makes sure that this opens only our own lock.
-  git('push', '-q', '--no-verify', `--force-with-lease=${ref}:${object}`, 'origin', `:${ref}`);
-  return 'The lock is open.';
+  for (let i = 0; i < 3; i++) {
+    const push = send('push', '-q', '--no-verify', `--force-with-lease=${ref}:${object}`, 'origin', `:${ref}`);
+    const [owner] = online('ls-remote', 'origin', ref).split('\t');
+    if (!owner) return 'The lock is open.';
+    if (owner !== object) return stop('This lock belongs to another delivery.');
+    if (push.status === 0) break;
+  }
+  return stop(`The lock is still closed. To open it, run: git push --no-verify origin :${ref}`);
 }
 
 function claim() {
