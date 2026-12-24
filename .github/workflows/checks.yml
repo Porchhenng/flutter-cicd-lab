@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [develop, master, 'qa/**', 'hotfix/**']
   push:
-    branches: [develop]
+    branches: [develop, 'qa/**', 'hotfix/**']
   workflow_call:
     inputs:
       version:

@@ -2,7 +2,7 @@ name: Delivery
 
 on:
   push:
-    branches: [master, 'qa/**', 'hotfix/**']
+    branches: [master]
     tags:
       - 'pre-release/v[0-9]+.[0-9]+.[0-9]+-[0-9]+'
       - 'qa/v[0-9]+.[0-9]+.[0-9]+-[0-9]+'
@@ -32,6 +32,7 @@ jobs:
       tag: ${{ steps.name.outputs.tag }}
       version: ${{ steps.name.outputs.version }}
       build: ${{ steps.name.outputs.build }}
+      published: ${{ steps.name.outputs.published }}
     steps:
       - name: Get the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,13 +42,13 @@ jobs:
         env:
           TARGET: ${{ inputs.target }}
           CHOSEN_VERSION: ${{ inputs.version }}
-          RUN_NUMBER: ${{ github.run_number }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           version="${CHOSEN_VERSION#v}"
           if [ -z "$version" ]; then
             version=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
           fi
-          build="$RUN_NUMBER"
+          build=$(tool/next_build_number.sh)
 
           case "$GITHUB_EVENT_NAME:$GITHUB_REF_TYPE:$GITHUB_REF_NAME" in
             workflow_dispatch:*)
@@ -60,7 +61,6 @@ jobs:
               version="${tag#*/v}"
               case "$version" in *-*) build="${version#*-}" ;; esac
               version="${version%%-*}" ;;
-            push:branch:qa/* | push:branch:hotfix/*) tag="qa/v$version-$build" ;;
             *) tag="v$version-build.$build" ;;
           esac
 
@@ -73,7 +73,14 @@ jobs:
             exit 1
           fi
 
+          # ./deliver makes the release and its tag together, so that tag needs no second delivery.
+          published=false
+          if [ "$GITHUB_REF_TYPE" = tag ] && gh release view "$tag" >/dev/null 2>&1; then
+            published=true
+          fi
+
           {
+            echo "published=$published"
             echo "tag=$tag"
             echo "version=$version"
             echo "build=$build"
@@ -83,6 +90,7 @@ jobs:
   checks:
     name: checks
     needs: name
+    if: needs.name.outputs.published == 'false'
     uses: ./.github/workflows/checks.yml
     with:
       version: ${{ needs.name.outputs.version }}

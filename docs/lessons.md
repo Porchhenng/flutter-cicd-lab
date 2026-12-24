@@ -26,7 +26,7 @@ Lesson 4 came before lesson 3, because we wanted to see the pipeline early.
 5. Open a pull request from `develop` into `master`. GitHub runs the checks again, plus the integration test.
 6. Merge into `master`. GitHub makes a mock delivery.
 
-To give testers a version before it reaches `master`, use a delivery name. Lesson 5 lists them.
+To give testers a version before it reaches `master`, run `./deliver`. Lesson 5 explains it.
 
 ## Lesson 1: the app
 
@@ -114,45 +114,56 @@ xcrun simctl install booted Runner.app
 
 Merge into `develop` first, and only then from `develop` into `master`. A pull request merges what its branch contains when you press Merge. So if you merge into `master` first, the newest change from `develop` is left behind.
 
-### Delivery names
+### Deliver from your Mac
 
-The easiest way to choose the version yourself is the button on GitHub:
-
-1. Open Actions, then Delivery, then "Run workflow".
-2. Choose the branch, which can be a feature branch.
-3. Choose the target: `qa`, `dev`, `uat` or `pre-release`.
-4. Type the version, such as `1.4.0`, and press the button.
-
-GitHub makes the name and adds the build number for `qa` and `pre-release`, such as `qa/v1.4.0-25`. The app shows the same version. The button appears only after this workflow file is in `master`.
-
-A push can also start a delivery:
-
-| You push | Version that testers get |
-|---|---|
-| Tag `pre-release/v1.0.0-23` | `pre-release/v1.0.0-23` |
-| Tag `qa/v1.0.0-23` | `qa/v1.0.0-23` |
-| Tag `uat/v1.0.0` | `uat/v1.0.0` |
-| Tag `dev/v1.0.0` | `dev/v1.0.0` |
-| A push or merge to a `qa/...` or `hotfix/...` branch | `qa/v`, the version in `pubspec.yaml`, and the run number, such as `qa/v1.0.0-24` |
+GitHub sometimes has no free Mac, and then a delivery waits or stops. This command builds the app on your own Mac and publishes it on the same kind of release page:
 
 ```sh
-git tag qa/v1.0.0-23
-git push origin qa/v1.0.0-23
+./deliver
 ```
 
-A tag in any other format starts nothing. A `uat` or `dev` name has no build number, so you can use it once for each version. GitHub runs the workflow file from the commit that you tag or the branch that you choose, so an older branch needs the newest `develop` first.
+It pushes your branch, so the push hook runs the tests and the build. Then it makes the name, such as `qa/v1.0.0-24`, and uploads the app. The version comes from `pubspec.yaml`, and the build number is the next free one. You can also choose the target and the version:
 
-You can have many `qa/...` and `hotfix/...` branches at the same time. Each push makes its own delivery for QA, and the release title says which branch it came from, such as `qa/v1.0.0-24 from qa/login`.
+```sh
+./deliver uat
+./deliver qa 1.4.0
+```
 
-To test several features together, merge them into one `qa/...` branch on your computer and push once:
+To test several features together, merge them into one `qa/...` branch and deliver once:
 
 ```sh
 git switch -c qa/december-features develop
 git merge feature/one
 git merge feature/two
 git merge feature/three
-git push -u origin qa/december-features
+./deliver
 ```
+
+A normal `git push` publishes nothing. For a `qa/...` or `hotfix/...` branch, GitHub runs the checks after the push.
+
+### Deliver from GitHub
+
+A person without a Mac can use the button:
+
+1. Open Actions, then Delivery, then "Run workflow".
+2. Choose the branch, which can be a feature branch.
+3. Choose the target: `qa`, `dev`, `uat` or `pre-release`.
+4. Type the version, such as `1.4.0`, and press the button.
+
+The button appears only after this workflow file is in `master`. A merge into `master` or a pushed tag also starts a delivery on GitHub.
+
+### Delivery names
+
+| Target | Name | Can you repeat a version? |
+|---|---|---|
+| `qa` | `qa/v1.0.0-24` | Yes, the build number goes up |
+| `pre-release` | `pre-release/v1.0.0-24` | Yes, the build number goes up |
+| `uat` | `uat/v1.0.0` | No |
+| `dev` | `dev/v1.0.0` | No |
+
+A tag in any other format starts nothing. GitHub runs the workflow file from the commit that you tag or the branch that you choose, so an older branch needs the newest `develop` first.
+
+The release title says which branch the app came from, such as `qa/v1.0.0-24 from qa/login`. You can have many `qa/...` and `hotfix/...` branches at the same time.
 
 Do not create a branch called only `qa` or `hotfix`. Git then refuses every branch that starts with `qa/` or `hotfix/`. Do not give a branch a version name such as `qa/v1.0.0-23`, because Git cannot tell it from the tag.
 
@@ -186,4 +197,5 @@ Restrict the API key in the Google Cloud console, so that it works only for this
 | No coverage target | A percentage is easy to reach with weak tests |
 | Two workflow files, one for checks and one for delivery | Checks run on code that nobody approved yet, so they must not be able to publish |
 | Delivery names that start with the target, such as `qa/v1.0.0-23` | Testers can get a feature before it reaches `master`, and the name says who it is for |
+| `./deliver` builds on your own Mac | GitHub had no free Mac for four tries in a row on 23 and 24 December 2026. The app then comes from your computer, so GitHub's checks still matter |
 | Firebase settings in a GitHub secret, the client ID in `Info.plist` | GitHub's secret scanning reports the API key in a public repo. The client ID must be in `Info.plist` |
