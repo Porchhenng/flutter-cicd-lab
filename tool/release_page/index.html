@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Release a version</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --ink: #211c33; --soft: #565068; --tint: #f3f1f8; --line: #cfcadc;
+    --orange: #b93709; --orange-tint: #fce8df; --green: #2a7354; --green-tint: #e1f1e9;
+    --mono: ui-monospace, Menlo, Consolas, monospace;
+    accent-color: var(--ink);
+  }
+  * { box-sizing: border-box; }
+  ::selection { background: var(--ink); color: #fff; }
+  body { margin: 0; background: #fff; color: var(--ink); caret-color: var(--orange);
+    font: 1rem/1.5 -apple-system, "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 66rem; margin: 0 auto; padding: 3rem 1.5rem 4rem;
+    display: grid; grid-template-columns: minmax(0, 1fr) 19rem; column-gap: 4rem; align-items: start; }
+  h1 { font-size: 1.75rem; line-height: 1.2; letter-spacing: -.015em; margin: 0; }
+  h2 { font-size: 1rem; margin: 0 0 .5rem; }
+  header { grid-column: 1 / -1; margin-bottom: 2.25rem; }
+  header p { margin: .375rem 0 0; color: var(--soft); }
+  code, output, pre, #version { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+  fieldset { border: 0; margin: 0 0 1.5rem; padding: 0; min-width: 0; }
+  legend, label[for] { font-weight: 600; padding: 0; margin-bottom: .5rem; display: block; }
+  .targets { display: flex; border: 1px solid var(--soft); border-radius: 8px; overflow: hidden; }
+  .targets label { flex: 1 1 auto; cursor: pointer; text-align: center; padding: .625rem .5rem; transition: background .15s; }
+  .targets label + label { border-left: 1px solid var(--line); }
+  .targets label:hover { background: var(--tint); }
+  .targets input { position: absolute; opacity: 0; }
+  .targets label:has(:checked) { background: var(--ink); color: #fff; font-weight: 600; }
+  .targets:has(:focus-visible), input:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visible {
+    outline: 3px solid var(--orange); outline-offset: 2px; }
+  #version { width: 100%; font-size: 1.125rem; padding: .5625rem .75rem; color: inherit; background: #fff;
+    border: 1px solid var(--soft); border-radius: 8px; }
+  #version[aria-invalid=true] { border-color: var(--orange); }
+  .hint { margin: .375rem 0 0; color: var(--soft); font-size: .9375rem; min-height: 1.5em; }
+  .hint.bad { color: var(--orange); }
+
+  .name { background: var(--tint); border-radius: 8px; padding: 1.125rem 1.25rem; margin-bottom: 1.5rem; }
+  .name p { margin: 0; color: var(--soft); font-size: .9375rem; }
+  output { display: block; font-size: 1.75rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+  button { font: inherit; font-weight: 600; padding: .625rem 1.25rem; border-radius: 8px; border: 1px solid var(--ink);
+    background: #fff; color: var(--ink); cursor: pointer; transition: background .15s, color .15s; }
+  button:hover:enabled { background: var(--tint); }
+  button.main { background: var(--ink); color: #fff; }
+  button.main:hover:enabled { background: #382f55; }
+  button:disabled { cursor: not-allowed; background: #fff; color: var(--soft); border-color: var(--line); }
+
+  #result { margin-top: 1.5rem; }
+  #status { margin: 0; padding: .75rem 1rem; border-radius: 8px; background: var(--tint); }
+  #status.good { background: var(--green-tint); color: #1d5039; }
+  #status.bad { background: var(--orange-tint); color: #7d2505; }
+  details { margin-top: .75rem; }
+  summary { cursor: pointer; color: var(--soft); width: fit-content; }
+  pre { margin: .5rem 0 0; padding: 1rem; max-height: 20rem; overflow: auto; background: var(--ink); color: #f3f1f8;
+    border-radius: 8px; font-size: .8125rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  dl { margin: 0; }
+  dl div { padding: .75rem 0; border-top: 1px solid var(--line); }
+  dl div:last-child { border-bottom: 1px solid var(--line); }
+  dt { color: var(--soft); font-size: .9375rem; }
+  dd { margin: 0; }
+  dd code { font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
+  dd span { display: block; color: var(--soft); font-size: .875rem; }
+
+  @media (max-width: 52rem) {
+    main { grid-template-columns: minmax(0, 1fr); padding-top: 2rem; }
+    aside { margin-top: 2.5rem; }
+  }
+  @media (max-width: 26rem) {
+    .targets { flex-wrap: wrap; }
+    .targets label { flex-basis: 50%; border: 0 !important; }
+    output { font-size: 1.375rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Release a version</h1>
+    <p id="branch">Reading the project…</p>
+  </header>
+
+  <form id="form" novalidate>
+    <fieldset id="fields">
+      <fieldset>
+        <legend>Who gets it?</legend>
+        <div class="targets">
+          <label><input type="radio" name="target" value="qa" checked>qa</label>
+          <label><input type="radio" name="target" value="uat">uat</label>
+          <label><input type="radio" name="target" value="dev">dev</label>
+          <label><input type="radio" name="target" value="pre-release">pre-release</label>
+        </div>
+      </fieldset>
+      <label for="version">Which version?</label>
+      <input id="version" autocomplete="off" spellcheck="false" inputmode="decimal" aria-describedby="hint">
+      <p class="hint" id="hint" aria-live="polite"></p>
+    </fieldset>
+
+    <div class="name">
+      <p>The name will be</p>
+      <output id="name" for="version">…</output>
+    </div>
+
+    <div class="actions">
+      <button class="main" id="dry" type="submit" disabled>Dry run</button>
+      <button id="release" type="button" disabled>Release</button>
+    </div>
+    <p class="hint" id="why"></p>
+
+    <section id="result" hidden>
+      <p id="status" role="status"></p>
+      <details id="details"><summary>Show the full output</summary><pre id="log" tabindex="0"></pre></details>
+    </section>
+  </form>
+
+  <aside>
+    <h2>Latest for each target</h2>
+    <dl id="latest"></dl>
+  </aside>
+</main>
+
+<script>
+const key = 'KEY_FROM_SERVER';
+const $ = id => document.getElementById(id);
+const targets = ['qa', 'uat', 'dev', 'pre-release'];
+let state = null, busy = false, tested = null;
+
+const target = () => document.querySelector('[name=target]:checked').value;
+const version = () => $('version').value.trim().replace(/^v/, '');
+const valid = () => /^\d+\.\d+\.\d+$/.test(version());
+const name = () => `${target()}/v${version()}-${state.build}`;
+const choice = () => `${target()} ${version()}`;
+
+function draw() {
+  if (!state) return;
+  const ok = valid(), ready = tested === choice();
+  $('version').setAttribute('aria-invalid', !ok);
+  $('hint').className = ok ? 'hint' : 'hint bad';
+  $('hint').textContent = !ok ? 'Use three numbers, such as 1.4.0.'
+    : version() === state.version ? 'This is the version in pubspec.yaml.'
+    : `pubspec.yaml says ${state.version}. The app will show ${version()}.`;
+  if (!busy) $('name').textContent = ok ? name() : '…';
+  $('branch').textContent = `From branch ${state.branch}` + (state.uncommitted ? ', with changes that are not committed' : '');
+  $('fields').disabled = busy;
+  $('dry').disabled = busy || !ok;
+  $('release').disabled = busy || !ok || !ready || state.uncommitted;
+  $('release').classList.toggle('main', !$('release').disabled);
+  $('dry').classList.toggle('main', $('release').disabled);
+  $('why').textContent = busy || !ok ? ''
+    : state.uncommitted ? 'A dry run works now. Commit your changes before you release.'
+    : ready ? 'The dry run passed. Release makes it public on GitHub.'
+    : 'Do a dry run first. It tests and builds, but sends nothing to GitHub.';
+}
+
+function drawLatest() {
+  $('latest').replaceChildren(...targets.map(t => {
+    const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+    dt.textContent = t;
+    const it = state.latest[t];
+    if (it) {
+      const code = document.createElement('code'), when = document.createElement('span');
+      code.textContent = it.name;
+      when.textContent = new Date(it.date).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      dd.append(code, when);
+    } else dd.textContent = 'Nothing yet';
+    row.append(dt, dd);
+    return row;
+  }));
+}
+
+function say(text, kind = '') {
+  $('result').hidden = false;
+  $('status').textContent = text;
+  $('status').className = kind;
+}
+
+async function load() {
+  try {
+    const answer = await fetch('/state', { headers: { 'x-key': key } });
+    const data = await answer.json();
+    if (!answer.ok) throw new Error(data.error);
+    const first = !state;
+    state = data;
+    if (first) $('version').value = state.version;
+    drawLatest();
+    draw();
+  } catch (error) {
+    if (!state) $('branch').textContent = 'The project could not be read.';
+    say(`${error.message}. Make sure that ./deliver --page is running, then load this page again.`, 'bad');
+  }
+}
+
+async function run(release) {
+  const mine = choice();
+  busy = true; tested = null;
+  $('log').textContent = '';
+  $('details').open = false;
+  say('Running the tests…');
+  draw();
+  let text = '', failed = null;
+  try {
+    const answer = await fetch('/run', {
+      method: 'POST', headers: { 'x-key': key, 'content-type': 'application/json' },
+      body: JSON.stringify({ target: target(), version: version(), release }),
+    });
+    if (!answer.ok) throw new Error((await answer.json()).error);
+    const reader = answer.body.pipeThrough(new TextDecoderStream()).getReader();
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      text += value;
+      $('log').textContent = text.replace(/\nEXIT \d+$/, '');
+      $('log').scrollTop = $('log').scrollHeight;
+      if (/✓ Built/.test(text)) say(release ? 'Sending the app to GitHub…' : 'Finishing…');
+      else if (/All tests passed/.test(text)) say('Building the app…');
+    }
+    if (!/\nEXIT 0$/.test(text)) {
+      const reason = text.match(/Nothing was published\..*/g);
+      failed = reason ? reason.at(-1) : 'The run stopped before it finished.';
+    }
+  } catch (error) { failed = error.message; }
+  busy = false;
+  if (failed) {
+    say(failed, 'bad');
+    if (text) $('details').open = true;
+  } else if (release) {
+    say(`Published ${text.match(/Published (\S+)/)[1]}. Testers can download it from the release page on GitHub.`, 'good');
+  } else {
+    tested = mine;
+    say('The dry run passed. Nothing was sent to GitHub.', 'good');
+  }
+  await load();
+}
+
+$('form').addEventListener('input', () => { if (tested !== choice()) $('result').hidden = true; draw(); });
+$('form').addEventListener('submit', event => { event.preventDefault(); if (!$('dry').disabled) run(false); });
+$('release').addEventListener('click', () => run(true));
+addEventListener('focus', () => { if (!busy) load(); });
+load();
+</script>
+</body>
+</html>

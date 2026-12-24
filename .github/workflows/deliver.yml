@@ -6,8 +6,8 @@ on:
     tags:
       - 'pre-release/v[0-9]+.[0-9]+.[0-9]+-[0-9]+'
       - 'qa/v[0-9]+.[0-9]+.[0-9]+-[0-9]+'
-      - 'uat/v[0-9]+.[0-9]+.[0-9]+'
-      - 'dev/v[0-9]+.[0-9]+.[0-9]+'
+      - 'uat/v[0-9]+.[0-9]+.[0-9]+-[0-9]+'
+      - 'dev/v[0-9]+.[0-9]+.[0-9]+-[0-9]+'
 
   workflow_dispatch:
     inputs:
@@ -51,16 +51,12 @@ jobs:
           build=$(tool/next_build_number.sh)
 
           case "$GITHUB_EVENT_NAME:$GITHUB_REF_TYPE:$GITHUB_REF_NAME" in
-            workflow_dispatch:*)
-              case "$TARGET" in
-                qa | pre-release) tag="$TARGET/v$version-$build" ;;
-                *) tag="$TARGET/v$version" ;;
-              esac ;;
+            workflow_dispatch:*) tag="$TARGET/v$version-$build" ;;
             push:tag:*)
               tag="$GITHUB_REF_NAME"
+              build="${tag##*-}"
               version="${tag#*/v}"
-              case "$version" in *-*) build="${version#*-}" ;; esac
-              version="${version%%-*}" ;;
+              version="${version%-*}" ;;
             *) tag="v$version-build.$build" ;;
           esac
 
@@ -69,7 +65,7 @@ jobs:
             exit 1
           fi
           if [ "$GITHUB_REF_TYPE" != tag ] && [ -n "$(git ls-remote origin "refs/tags/$tag")" ]; then
-            echo "::error::$tag already exists. Choose a higher version."
+            echo "::error::$tag already exists. Run the workflow again."
             exit 1
           fi
 
