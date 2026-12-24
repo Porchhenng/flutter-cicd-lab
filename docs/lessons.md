@@ -129,6 +129,20 @@ It pushes your branch, so the push hook runs the tests and the build. Then it ma
 ./deliver qa 1.4.0
 ```
 
+To try it first, add `--dry-run`. It shows the name, runs the tests and builds the app, but it sends nothing to GitHub. It also works before you commit:
+
+```sh
+./deliver uat 1.4.0 --dry-run
+```
+
+If you do not want to type a command, open the release page:
+
+```sh
+./deliver --page
+```
+
+It runs only on your Mac. You choose the target and the version, see the name, and start a dry run. "Release" stays locked until a dry run of the same target, version and commit passes. The page runs `./deliver` for you, so both ways give the same result.
+
 To test several features together, merge them into one `qa/...` branch and deliver once:
 
 ```sh
@@ -154,12 +168,25 @@ The button appears only after this workflow file is in `master`. A merge into `m
 
 ### Delivery names
 
-| Target | Name | Can you repeat a version? |
-|---|---|---|
-| `qa` | `qa/v1.0.0-24` | Yes, the build number goes up |
-| `pre-release` | `pre-release/v1.0.0-24` | Yes, the build number goes up |
-| `uat` | `uat/v1.0.0` | No |
-| `dev` | `dev/v1.0.0` | No |
+Every target uses the same format: who gets it, the version, and the build number.
+
+| Target | Name |
+|---|---|
+| `qa` | `qa/v1.0.0-24` |
+| `pre-release` | `pre-release/v1.0.0-25` |
+| `uat` | `uat/v1.0.0-26` |
+| `dev` | `dev/v1.0.0-27` |
+
+`./deliver` and the button make a name in these steps:
+
+1. Take the target that you choose. `./deliver` uses `qa` if you choose nothing.
+2. Take the version that you type. If you type nothing, take it from `pubspec.yaml`.
+3. Find the highest build number in the version tags on GitHub, and add one. All targets share this count.
+4. Join the three parts into the name.
+5. Stop if the name exists already.
+6. Build the app with this version and build number inside, and publish it under the name.
+
+If you push a tag yourself, the name is the tag, and the version and build number come from it.
 
 A tag in any other format starts nothing. GitHub runs the workflow file from the commit that you tag or the branch that you choose, so an older branch needs the newest `develop` first.
 

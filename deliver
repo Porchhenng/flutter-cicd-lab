@@ -4,6 +4,8 @@
 #   ./deliver              for QA, with the version in pubspec.yaml
 #   ./deliver uat          for another target: qa, pre-release, uat or dev
 #   ./deliver qa 1.4.0     with a version that you choose
+#   ./deliver --dry-run    shows the name, tests and builds, but sends nothing to GitHub
+#   ./deliver --page       opens a page where you choose the target and the version
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -12,38 +14,64 @@ stop() {
   exit 1
 }
 
-target="${1:-qa}"
-version="${2:-$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)}"
+target=""
+version=""
+dry_run=no
+for word in "$@"; do
+  case "$word" in
+    --dry-run) dry_run=yes ;;
+    --page) exec fvm dart tool/release_page/server.dart ;;
+    -*) stop "There is no option $word. The options are --dry-run and --page." ;;
+    *)
+      if [ -z "$target" ]; then target="$word"
+      elif [ -z "$version" ]; then version="$word"
+      else stop "Give only a target and a version, such as: ./deliver qa 1.4.0"
+      fi ;;
+  esac
+done
+target="${target:-qa}"
+version="${version:-$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)}"
 version="${version#v}"
 branch=$(git branch --show-current)
 app=build/ios/iphonesimulator/Runner.app
 
 [ "$(uname)" = Darwin ] || stop "Only a Mac can build the iPhone app."
 [ -n "$branch" ] || stop "Switch to a branch first."
-[ -z "$(git status --porcelain)" ] || stop "Commit your changes first, so that testers get exactly what is on GitHub."
+[ "$dry_run" = yes ] || [ -z "$(git status --porcelain)" ] || stop "Commit your changes first, so that testers get exactly what is on GitHub."
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "The version must look like 1.4.0, but it is '$version'."
-gh auth status >/dev/null 2>&1 || stop "Sign in to GitHub first. Run: gh auth login"
+[ "$dry_run" = yes ] || gh auth status >/dev/null 2>&1 || stop "Sign in to GitHub first. Run: gh auth login"
 
 build=$(tool/next_build_number.sh)
 case "$target" in
-  qa | pre-release) tag="$target/v$version-$build" ;;
-  uat | dev) tag="$target/v$version" ;;
+  qa | pre-release | uat | dev) tag="$target/v$version-$build" ;;
   *) stop "The target must be qa, pre-release, uat or dev, but it is '$target'." ;;
 esac
-[ -z "$(git ls-remote origin "refs/tags/$tag")" ] || stop "$tag already exists. Choose a higher version."
+[ -z "$(git ls-remote origin "refs/tags/$tag")" ] || stop "$tag already exists. Run the same command again."
 
 echo "Preparing $tag from $branch"
+
+test_and_build() {
+  fvm flutter test || stop "A test failed."
+  fvm flutter build ios --simulator --debug $DELIVER_FLAGS || stop "The build failed."
+}
 
 # The push hook runs the tests and builds the app. It reads DELIVER_FLAGS from lefthook.yml.
 # The old app goes first, so an app that is there after the push is a new one.
 rm -rf "$app"
 export DELIVER_FLAGS="--build-name=$version --build-number=$build"
+
+if [ "$dry_run" = yes ]; then
+  test_and_build
+  echo "Dry run: nothing was sent to GitHub. The name would be $tag."
+  echo "The app is in $app"
+  exit 0
+fi
+
 git push -u origin "refs/heads/$branch" || stop "The push did not work."
 
 # Git skips the hook when there is nothing new to push.
 if [ ! -d "$app" ]; then
-  fvm flutter test || stop "A test failed."
-  fvm flutter build ios --simulator --debug $DELIVER_FLAGS || stop "The build failed."
+  test_and_build
 fi
 
 folder=$(mktemp -d)
