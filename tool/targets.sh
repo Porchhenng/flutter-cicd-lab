@@ -24,6 +24,9 @@ fi
 name="$2"
 [[ "$name" =~ ^[a-z][a-z0-9]*(-[a-z0-9]+)*$ ]] && [ ${#name} -le 20 ] ||
   stop "Use up to 20 small letters, numbers and single dashes, such as sit or client-demo."
+case "$name" in
+  build | production | feature | hotfix) stop "The name $name has another meaning here. Choose another one." ;;
+esac
 if grep -qxF "$name" <<<"$targets"; then
   stop "There is a target $name already."
 fi

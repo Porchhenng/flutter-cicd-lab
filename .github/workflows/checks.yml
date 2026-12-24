@@ -1,10 +1,10 @@
 name: Checks
 
 on:
+  # No list of branches here, so a pull request into a new target is checked too.
   pull_request:
-    branches: [develop, master, 'qa/**', 'hotfix/**']
   push:
-    branches: [develop, 'qa/**', 'hotfix/**']
+    branches: [develop, 'dev/**', 'qa/**', 'uat/**', 'pre-release/**', 'hotfix/**']
   workflow_call:
     inputs:
       version:
@@ -27,6 +27,9 @@ jobs:
     steps:
       - name: Get the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Naming rule
+        run: node --test tool/version.test.mjs
 
       - name: Install the Flutter version from .fvmrc
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0

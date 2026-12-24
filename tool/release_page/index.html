@@ -158,8 +158,8 @@ function draw() {
   $('version').setAttribute('aria-invalid', !ok);
   $('hint').className = ok ? 'hint' : 'hint bad';
   $('hint').textContent = !ok ? 'Use three numbers, such as 1.4.0.'
-    : version() === state.version ? 'This is the version in pubspec.yaml.'
-    : `pubspec.yaml says ${state.version}. The app will show ${version()}.`;
+    : version() === state.version ? 'The pull request titles give this version.'
+    : `The pull request titles give ${state.version}. The app will show ${version()}.`;
   if (!busy) $('name').textContent = ok ? name() : '…';
   $('branch').textContent = `From branch ${state.branch}` + (state.uncommitted ? ', with changes that are not committed' : '');
   $('fields').disabled = busy;
@@ -251,7 +251,7 @@ async function load() {
     const first = !state;
     state = data;
     if (first) $('version').value = state.version;
-    drawTargets(target());
+    drawTargets(target() ?? state.target);
     drawLatest();
     draw();
   } catch (error) {

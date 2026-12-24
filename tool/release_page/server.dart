@@ -100,13 +100,17 @@ Future<Map<String, Object?>> readState() async {
   final results = await Future.wait([
     command('git', ['branch', '--show-current']),
     command('git', ['status', '--porcelain']),
-    command('tool/next_build_number.sh', []),
+    command('node', ['tool/version.mjs', 'next']),
     command('gh', [
       ...['release', 'list', '--limit', '100'],
       ...['--json', 'tagName,publishedAt'],
     ]),
+    command('node', ['tool/version.mjs', 'version']),
   ]);
-  final pubspec = await File('pubspec.yaml').readAsString();
+  // A feature branch has no target, and then the page shows the first one.
+  final target = await Process.run('node', [
+    ...['tool/version.mjs', 'target', results[0]],
+  ]);
   final latest = <String, Object?>{};
   for (final release in jsonDecode(results[3]) as List) {
     final name = release['tagName'] as String;
@@ -122,10 +126,8 @@ Future<Map<String, Object?>> readState() async {
     'branch': results[0],
     'uncommitted': results[1].isNotEmpty,
     'build': int.parse(results[2]),
-    'version': RegExp(
-      r'^version: ([^+\s]*)',
-      multiLine: true,
-    ).firstMatch(pubspec)![1],
+    'version': results[4],
+    'target': '${target.stdout}'.trim(),
     'targets': targets,
     'latest': latest,
     'running': running,
