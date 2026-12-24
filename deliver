@@ -51,12 +51,20 @@ if [ "$dry_run" = no ]; then
   fi
 fi
 
-stop_if_published() {
-  local name
-  name=$(rule published "$target" ${typed:+"$typed"}) || stop "The versions on GitHub could not be read."
-  [ -z "$name" ] || stop "This code is published already as $name."
+folder=$(mktemp -d)
+lock=""
+clean_up() {
+  rm -rf "$folder"
+  [ -z "$lock" ] || rule unlock "$lock" >/dev/null || echo "The lock for this delivery is still closed." >&2
 }
-[ "$dry_run" = yes ] || stop_if_published
+trap clean_up EXIT
+
+if [ "$dry_run" = no ]; then
+  # Two people can deliver the same merge at the same moment. The lock lets only one of them continue.
+  lock=$(rule lock "$target") || stop "Look at the message above."
+  published=$(rule published "$target" ${typed:+"$typed"}) || stop "The versions on GitHub could not be read."
+  [ -z "$published" ] || stop "This code is published already as $published."
+fi
 
 version="${typed:-$(rule version)}" || stop "The version could not be worked out."
 # The name is tried with build 1 first, so a wrong target or version does not use up a number.
@@ -90,12 +98,7 @@ if [ ! -d "$app" ]; then
   test_and_build
 fi
 
-folder=$(mktemp -d)
-trap 'rm -rf "$folder"' EXIT
 ditto -c -k --keepParent "$app" "$folder/simulator-app.zip"
-
-# Another person can publish the same code while this Mac builds.
-stop_if_published
 
 notes=(--generate-notes)
 before=$(rule previous "$target") || stop "The versions on GitHub could not be read."
