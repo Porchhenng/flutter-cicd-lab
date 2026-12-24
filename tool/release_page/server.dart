@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-const targets = ['qa', 'uat', 'dev', 'pre-release'];
 final versionFormat = RegExp(r'^\d+\.\d+\.\d+$');
 final colorCodes = RegExp(r'\x1B\[[0-9;?]*[A-Za-z]');
 
@@ -74,10 +73,30 @@ Future<void> answer(HttpRequest request, int port) async {
   }
   if (route == 'GET /state') return send(request, 200, await readState());
   if (route == 'POST /run') return run(request);
+  if (route == 'POST /targets') return addTarget(request);
   return send(request, 404, {'error': 'Not found'});
 }
 
+Future<List<String>> readTargets() async =>
+    (await command('tool/targets.sh', [])).split('\n');
+
+Future<void> addTarget(HttpRequest request) async {
+  final body = jsonDecode(await utf8.decoder.bind(request).join()) as Map;
+  if (running) {
+    return send(request, 409, {'error': 'Wait until this run is finished.'});
+  }
+  final result = await Process.run('tool/targets.sh', [
+    'add',
+    '${body['name']}',
+  ]);
+  if (result.exitCode != 0) {
+    return send(request, 400, {'error': '${result.stderr}'.trim()});
+  }
+  return send(request, 200, {});
+}
+
 Future<Map<String, Object?>> readState() async {
+  final targets = await readTargets();
   final results = await Future.wait([
     command('git', ['branch', '--show-current']),
     command('git', ['status', '--porcelain']),
@@ -107,6 +126,7 @@ Future<Map<String, Object?>> readState() async {
       r'^version: ([^+\s]*)',
       multiLine: true,
     ).firstMatch(pubspec)![1],
+    'targets': targets,
     'latest': latest,
     'running': running,
   };
@@ -117,7 +137,7 @@ Future<void> run(HttpRequest request) async {
   final target = body['target'];
   final version = body['version'];
   final release = body['release'] == true;
-  if (!targets.contains(target) ||
+  if (!(await readTargets()).contains(target) ||
       version is! String ||
       !versionFormat.hasMatch(version)) {
     return send(request, 400, {

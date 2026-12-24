@@ -143,6 +143,14 @@ If you do not want to type a command, open the release page:
 
 It runs only on your Mac. You choose the target and the version, see the name, and start a dry run. "Release" stays locked until a dry run of the same target, version and commit passes. The page runs `./deliver` for you, so both ways give the same result.
 
+To add a target, such as `sit`, press "Add" on the page, or type this command:
+
+```sh
+tool/targets.sh add sit
+```
+
+Both ways change the `options` line in `deliver.yml`, which is the only list of targets. `./deliver`, the page and the button all read it. Commit the file before you release. The button on GitHub shows the new target after the change is in `master`. To remove a target, delete its name from that line.
+
 To test several features together, merge them into one `qa/...` branch and deliver once:
 
 ```sh
@@ -161,7 +169,7 @@ A person without a Mac can use the button:
 
 1. Open Actions, then Delivery, then "Run workflow".
 2. Choose the branch, which can be a feature branch.
-3. Choose the target: `qa`, `dev`, `uat` or `pre-release`.
+3. Choose the target, such as `qa` or `uat`.
 4. Type the version, such as `1.4.0`, and press the button.
 
 The button appears only after this workflow file is in `master`. A merge into `master` or a pushed tag also starts a delivery on GitHub.
