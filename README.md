@@ -31,8 +31,9 @@ lefthook install
 | Moment | What runs |
 |---|---|
 | Commit | Formatting and code analysis |
-| Push | All tests, then the simulator build |
+| Push | The naming rule, all tests, then the simulator build |
+| Pull | A delivery, but only if you turn it on |
 
-To give testers a version, run `./deliver`. [Lesson 5](docs/lessons.md#deliver-from-your-mac) explains it.
+To give people a version, run `./deliver`. It needs [Node](https://nodejs.org). [Lesson 5](docs/lessons.md#deliver-from-your-mac) explains the command, and the [standard](docs/version-standard.md) explains the names.
 
-GitHub runs the same checks on every pull request into `develop`, `master`, a `qa/...` branch or a `hotfix/...` branch.
+GitHub runs the same checks on every pull request. It also checks the title, because the titles give the next version.
