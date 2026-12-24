@@ -17,5 +17,5 @@ pre-push:
       fail_text: A test failed, so nothing was pushed.
 
     - name: iPhone simulator build
-      run: fvm flutter build ios --simulator --debug
+      run: fvm flutter build ios --simulator --debug $DELIVER_FLAGS
       fail_text: The build failed, so nothing was pushed.
