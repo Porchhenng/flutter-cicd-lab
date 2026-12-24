@@ -1,0 +1,58 @@
+#!/bin/bash
+# Builds the app on this Mac and publishes it for testers.
+#
+#   ./deliver              for QA, with the version in pubspec.yaml
+#   ./deliver uat          for another target: qa, pre-release, uat or dev
+#   ./deliver qa 1.4.0     with a version that you choose
+set -euo pipefail
+cd "$(dirname "$0")"
+
+stop() {
+  echo "Nothing was published. $1" >&2
+  exit 1
+}
+
+target="${1:-qa}"
+version="${2:-$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)}"
+version="${version#v}"
+branch=$(git branch --show-current)
+app=build/ios/iphonesimulator/Runner.app
+
+[ "$(uname)" = Darwin ] || stop "Only a Mac can build the iPhone app."
+[ -n "$branch" ] || stop "Switch to a branch first."
+[ -z "$(git status --porcelain)" ] || stop "Commit your changes first, so that testers get exactly what is on GitHub."
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "The version must look like 1.4.0, but it is '$version'."
+gh auth status >/dev/null 2>&1 || stop "Sign in to GitHub first. Run: gh auth login"
+
+build=$(tool/next_build_number.sh)
+case "$target" in
+  qa | pre-release) tag="$target/v$version-$build" ;;
+  uat | dev) tag="$target/v$version" ;;
+  *) stop "The target must be qa, pre-release, uat or dev, but it is '$target'." ;;
+esac
+[ -z "$(git ls-remote origin "refs/tags/$tag")" ] || stop "$tag already exists. Choose a higher version."
+
+echo "Preparing $tag from $branch"
+
+# The push hook runs the tests and builds the app. It reads DELIVER_FLAGS from lefthook.yml.
+# The old app goes first, so an app that is there after the push is a new one.
+rm -rf "$app"
+export DELIVER_FLAGS="--build-name=$version --build-number=$build"
+git push -u origin "refs/heads/$branch" || stop "The push did not work."
+
+# Git skips the hook when there is nothing new to push.
+if [ ! -d "$app" ]; then
+  fvm flutter test || stop "A test failed."
+  fvm flutter build ios --simulator --debug $DELIVER_FLAGS || stop "The build failed."
+fi
+
+folder=$(mktemp -d)
+trap 'rm -rf "$folder"' EXIT
+ditto -c -k --keepParent "$app" "$folder/simulator-app.zip"
+
+gh release create "$tag" "$folder/simulator-app.zip" \
+  --target "$(git rev-parse HEAD)" \
+  --title "$tag from $branch" \
+  --generate-notes \
+  --prerelease || stop "The upload failed. Run the same command again."
+echo "Published $tag"

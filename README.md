@@ -33,4 +33,6 @@ lefthook install
 | Commit | Formatting and code analysis |
 | Push | All tests, then the simulator build |
 
-GitHub runs the same checks on every pull request into `develop` or `master`.
+To give testers a version, run `./deliver`. [Lesson 5](docs/lessons.md#deliver-from-your-mac) explains it.
+
+GitHub runs the same checks on every pull request into `develop`, `master`, a `qa/...` branch or a `hotfix/...` branch.

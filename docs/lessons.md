@@ -22,9 +22,11 @@ Lesson 4 came before lesson 3, because we wanted to see the pipeline early.
 1. Create a feature branch from `develop`.
 2. Commit. The hook checks the formatting and analyzes the code.
 3. Push. The hook runs the tests and then the simulator build.
-4. Open a pull request into `develop`. GitHub runs the same checks, and a failed check blocks the merge.
+4. Open a pull request into `develop`. GitHub runs the same checks, and a failed test blocks the merge.
 5. Open a pull request from `develop` into `master`. GitHub runs the checks again, plus the integration test.
 6. Merge into `master`. GitHub makes a mock delivery.
+
+To give testers a version before it reaches `master`, run `./deliver`. Lesson 5 explains it.
 
 ## Lesson 1: the app
 
@@ -76,7 +78,7 @@ After each new copy of the project, run `lefthook install` once. Without it, the
 
 `.github/workflows/checks.yml` runs two jobs. `Tests` runs on Linux. `iPhone simulator build` runs on a Mac, and only if `Tests` passes.
 
-The merge rule on `develop` and `master` refuses direct pushes, and it blocks a merge until both jobs pass. It does not require a review, because one person works here and GitHub does not let you approve your own pull request.
+The merge rule on `develop` and `master` refuses direct pushes, and it blocks a merge until the "Tests" job passes. The iPhone build and the integration test still run, but since 24 December 2026 they do not block a merge. It does not require a review, because one person works here and GitHub does not let you approve your own pull request.
 
 The workflow saves the packages between runs, but not Flutter itself. In our measurements, loading the large saved copy was not clearly faster than a new download.
 
@@ -91,7 +93,7 @@ The integration test in `integration_test/sign_in_test.dart` runs the app in a s
 
 3. Break the sign-out on purpose, and see the test fail. Then undo the break.
 4. Replace `TODO-5` in `checks.yml`, so the job runs only for pull requests into `master`.
-5. Add "Integration test" to the required checks. A skipped job counts as passed, so pull requests into `develop` are not blocked.
+5. Add "Integration test" to the required checks. A skipped job counts as passed, so pull requests into `develop` are not blocked. This check is not required for now. The decisions at the end give the reason.
 
 ## Lesson 5: mock delivery
 
@@ -111,6 +113,59 @@ xcrun simctl install booted Runner.app
 ```
 
 Merge into `develop` first, and only then from `develop` into `master`. A pull request merges what its branch contains when you press Merge. So if you merge into `master` first, the newest change from `develop` is left behind.
+
+### Deliver from your Mac
+
+GitHub sometimes has no free Mac, and then a delivery waits or stops. This command builds the app on your own Mac and publishes it on the same kind of release page:
+
+```sh
+./deliver
+```
+
+It pushes your branch, so the push hook runs the tests and the build. Then it makes the name, such as `qa/v1.0.0-24`, and uploads the app. The version comes from `pubspec.yaml`, and the build number is the next free one. You can also choose the target and the version:
+
+```sh
+./deliver uat
+./deliver qa 1.4.0
+```
+
+To test several features together, merge them into one `qa/...` branch and deliver once:
+
+```sh
+git switch -c qa/december-features develop
+git merge feature/one
+git merge feature/two
+git merge feature/three
+./deliver
+```
+
+A normal `git push` publishes nothing. For a `qa/...` or `hotfix/...` branch, GitHub runs the checks after the push.
+
+### Deliver from GitHub
+
+A person without a Mac can use the button:
+
+1. Open Actions, then Delivery, then "Run workflow".
+2. Choose the branch, which can be a feature branch.
+3. Choose the target: `qa`, `dev`, `uat` or `pre-release`.
+4. Type the version, such as `1.4.0`, and press the button.
+
+The button appears only after this workflow file is in `master`. A merge into `master` or a pushed tag also starts a delivery on GitHub.
+
+### Delivery names
+
+| Target | Name | Can you repeat a version? |
+|---|---|---|
+| `qa` | `qa/v1.0.0-24` | Yes, the build number goes up |
+| `pre-release` | `pre-release/v1.0.0-24` | Yes, the build number goes up |
+| `uat` | `uat/v1.0.0` | No |
+| `dev` | `dev/v1.0.0` | No |
+
+A tag in any other format starts nothing. GitHub runs the workflow file from the commit that you tag or the branch that you choose, so an older branch needs the newest `develop` first.
+
+The release title says which branch the app came from, such as `qa/v1.0.0-24 from qa/login`. You can have many `qa/...` and `hotfix/...` branches at the same time.
+
+Do not create a branch called only `qa` or `hotfix`. Git then refuses every branch that starts with `qa/` or `hotfix/`. Do not give a branch a version name such as `qa/v1.0.0-23`, because Git cannot tell it from the tag.
 
 ## Lesson 6: real Google sign-in
 
@@ -141,4 +196,7 @@ Restrict the API key in the Google Cloud console, so that it works only for this
 | One exact Flutter version in `.fvmrc` | Your Mac and GitHub then use the same version |
 | No coverage target | A percentage is easy to reach with weak tests |
 | Two workflow files, one for checks and one for delivery | Checks run on code that nobody approved yet, so they must not be able to publish |
+| Delivery names that start with the target, such as `qa/v1.0.0-23` | Testers can get a feature before it reaches `master`, and the name says who it is for |
+| Only "Tests" is required for a merge, for now | The other two checks need a GitHub Mac, and there was often none free. To require them again, add "iPhone simulator build" and "Integration test" to the "Checks must pass" rule |
+| `./deliver` builds on your own Mac | GitHub had no free Mac for four tries in a row on 23 and 24 December 2026. The app then comes from your computer, so GitHub's checks still matter |
 | Firebase settings in a GitHub secret, the client ID in `Info.plist` | GitHub's secret scanning reports the API key in a public repo. The client ID must be in `Info.plist` |
