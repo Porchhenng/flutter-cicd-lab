@@ -22,6 +22,7 @@ A written standard for version names and delivery, and a working setup in this l
 | The version always goes up by at least a fix number | A test version never looks like the version that is in production |
 | A production version is called `v1.4.0`, and the merge into `master` is its approval | The name is short for the public, and the version count needs a clean tag to start from |
 | The rule is one Node file without packages, and other projects get it as an npm package | It works on Mac, Windows and any Git host, and each project can choose when it updates |
+| The lab runs the same program files that the standard shows, and only `delivery.json` is its own | Two versions of one program were confusing, and the general one had no real use |
 | No self-hosted runner goes on a personal Mac | The project owner ruled it out. GitHub also advises against runners for public repos |
 | A release is a version approved for the public. Versions for testers are deliveries | The two need different names and different approval |
 | The App Store upload is not included | It needs a paid Apple account, and the naming rule does not depend on it |

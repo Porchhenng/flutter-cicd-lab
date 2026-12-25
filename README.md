@@ -31,7 +31,7 @@ lefthook install
 | Moment | What runs |
 |---|---|
 | Commit | Formatting and code analysis |
-| Push | The naming rule, all tests, then the simulator build |
+| Push | The naming rule, the code in the standard, all tests, then the simulator build |
 | Pull | A delivery, but only if you turn it on |
 
 To give people a version, run `./deliver`. It needs [Node](https://nodejs.org). [Lesson 5](docs/lessons.md#deliver-from-your-mac) explains the command, and the [standard](docs/version-standard.md) explains the names.

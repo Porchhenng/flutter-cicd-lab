@@ -213,7 +213,7 @@ async function addTarget() {
     draw();
     openAdd(false);
     document.querySelector('[name=target]:checked').focus();
-    hintNew(`Added ${added} to deliver.yml. Commit that file before you release.`);
+    hintNew(`Added ${added} to delivery.json. Commit that file before you release.`);
   } catch (error) {
     hintNew(error.message, true);
     $('new').focus();

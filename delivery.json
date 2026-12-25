@@ -1,0 +1,8 @@
+{
+  "targets": ["qa", "dev", "uat", "pre-release"],
+  "branches": { "develop": "dev", "master": "production" },
+  "versionFile": "pubspec.yaml",
+  "test": "fvm flutter test",
+  "build": "fvm flutter build ios --simulator --debug --build-name=$VERSION --build-number=$BUILD && ditto -c -k --keepParent build/ios/iphonesimulator/Runner.app build/simulator-app.zip",
+  "file": "build/simulator-app.zip"
+}

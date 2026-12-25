@@ -5,6 +5,9 @@ import 'dart:io';
 import 'dart:math';
 
 final versionFormat = RegExp(r'^\d+\.\d+\.\d+$');
+final targetFormat = RegExp(r'^[a-z][a-z0-9]*(-[a-z0-9]+)*$');
+const usedNames = {'build', 'production', 'feature', 'hotfix'};
+final settingsFile = File('delivery.json');
 final colorCodes = RegExp(r'\x1B\[[0-9;?]*[A-Za-z]');
 
 // Only our own page knows this key, so another website cannot start a release.
@@ -77,21 +80,34 @@ Future<void> answer(HttpRequest request, int port) async {
   return send(request, 404, {'error': 'Not found'});
 }
 
-Future<List<String>> readTargets() async =>
-    (await command('tool/targets.sh', [])).split('\n');
+Future<List<String>> readTargets() async {
+  final settings = jsonDecode(await settingsFile.readAsString()) as Map;
+  return (settings['targets'] as List).cast<String>();
+}
 
 Future<void> addTarget(HttpRequest request) async {
   final body = jsonDecode(await utf8.decoder.bind(request).join()) as Map;
   if (running) {
     return send(request, 409, {'error': 'Wait until this run is finished.'});
   }
-  final result = await Process.run('tool/targets.sh', [
-    'add',
-    '${body['name']}',
-  ]);
-  if (result.exitCode != 0) {
-    return send(request, 400, {'error': '${result.stderr}'.trim()});
-  }
+  final name = '${body['name']}';
+  final problem = !targetFormat.hasMatch(name) || name.length > 20
+      ? 'Use up to 20 small letters, numbers and single dashes, such as sit or client-demo.'
+      : usedNames.contains(name)
+      ? 'The name $name has another meaning here. Choose another one.'
+      : (await readTargets()).contains(name)
+      ? 'There is a target $name already.'
+      : null;
+  if (problem != null) return send(request, 400, {'error': problem});
+
+  // Only the list changes, so the rest of the file keeps its form.
+  final text = await settingsFile.readAsString();
+  await settingsFile.writeAsString(
+    text.replaceFirstMapped(
+      RegExp(r'("targets"\s*:\s*\[[^\]]*?)(\s*\])'),
+      (list) => '${list[1]}, "$name"${list[2]}',
+    ),
+  );
   return send(request, 200, {});
 }
 
