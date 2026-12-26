@@ -111,7 +111,7 @@ Merge into `develop` first, and only then from `develop` into `master`. A pull r
 
 ### Deliver from your Mac
 
-GitHub sometimes has no free Mac, so your own Mac builds the app. You need Node and the GitHub command `gh`. After a merge into a branch of a target:
+GitHub sometimes has no free Mac, so your own Mac builds the app. You need [rel](https://github.com/Porchhenng/release-tool) and the GitHub command `gh`. After a merge into a branch of a target:
 
 ```sh
 git switch qa/december
@@ -119,7 +119,7 @@ git pull
 ./deliver
 ```
 
-You type no target, version or number. `./deliver` does these steps:
+You type no target, version or number. `./deliver` is a short name for `rel`, the release tool. It does these steps:
 
 1. It takes the target from the branch. `develop` is for dev, and `master` is for production.
 2. It closes a lock, so that nobody else delivers the same merge at the same time.
@@ -128,7 +128,7 @@ You type no target, version or number. `./deliver` does these steps:
 5. It runs the tests and builds the app with this version and build number inside.
 6. It publishes the app under its name, such as `qa/v1.0.0-7`, and opens the lock.
 
-To try it first, add `--dry-run`. It shows the name, runs the tests and builds the app, but it sends nothing to GitHub. It also works before you commit.
+To try it first, add `--dry-run`. It shows the name, runs the tests and builds the app, but it sends nothing to GitHub. It also works before you commit. A real delivery needs a branch that is pushed to GitHub.
 
 On a branch without a target, such as `feature/login`, name the target yourself. As an exception, you can also type a version:
 
@@ -142,7 +142,7 @@ On a branch without a target, such as `feature/login`, name the target yourself.
 If you do not want to run the command, let Git run it after each pull that brings new commits:
 
 ```sh
-git config deliver.afterPull true
+git config delivery.afterPull true
 ```
 
 This is only for your copy of the project. The pull then takes longer, because it tests, builds and publishes. If a delivery fails, run `./deliver` yourself, because a second pull has nothing new.
@@ -159,13 +159,7 @@ If you do not want to type a command, open the release page:
 
 It runs only on your Mac. You choose the target, see the version and the name, and start a dry run. "Release" stays locked until a dry run of the same target, version and commit passes. The page runs `./deliver` for you, so both ways give the same result.
 
-To add a target, such as `sit`, press "Add" on the page, or type this command:
-
-```sh
-tool/targets.sh add sit
-```
-
-Both ways change the `options` line in `deliver.yml`, which is the only list of targets. `./deliver`, the page and the button all read it. Commit the file before you release. The button on GitHub shows the new target after the change is in `master`. To remove a target, delete its name from that line.
+To add a target, such as `sit`, press "Add" on the page, or write its name in `delivery.json`. That file is the only list of targets, and `./deliver`, the page and the button all read it. Commit the file before you release. To remove a target, delete its name from the list.
 
 ### Test several features together
 
@@ -183,21 +177,24 @@ When qa is finished, open a pull request from `qa/december` into `uat/december`,
 A person without a Mac can use the button:
 
 1. Open Actions, then Delivery, then "Run workflow".
-2. Choose the branch.
-3. Choose the target, such as `qa` or `uat`.
-4. Leave the version empty, and press the button.
+2. Choose the branch, such as `qa/december`. It gives the target, and the titles give the version.
+3. Press the button.
+
+The button cannot use another target or a version that you choose. On a Mac, `./deliver uat 2.0.0` can.
 
 The button needs a free Mac at GitHub, so it can fail. It then publishes nothing. A push, a merge or a tag does not start a delivery on GitHub.
 
 ### The naming rule
 
-`tool/version.mjs` holds the whole rule, and nothing else makes a name. `tool/version.test.mjs` tests it with small Git repositories on your computer:
+`rel` holds the whole rule, and nothing else makes a name. Its own repo has the tests. To see what it would use now, ask it:
 
 ```sh
-node --test tool/version.test.mjs
+rel version
+rel build-number
+rel target qa/december
 ```
 
-The settings at the top of `tool/version.mjs` are the parts that are different in each project.
+`delivery.json` holds the parts that are different in each project: the targets, the branches, and the commands that test and build. The lab had its own copy of the delivery programs until 26 December 2026. Now every project uses the same ones from `rel`.
 
 Do not create a branch called only `qa` or `uat`. Git then refuses every branch that starts with `qa/` or `uat/`. Do not give a branch a version name such as `qa/v1.0.0-23`, because Git cannot tell it from the tag.
 

@@ -21,4 +21,15 @@ jobs:
         env:
           TITLE: ${{ github.event.pull_request.title }}
           BRANCH: ${{ github.head_ref }}
-        run: node tool/version.mjs title "$TITLE" "$BRANCH"
+        run: |
+          node <<'END'
+          const { targets, branches } = JSON.parse(require('fs').readFileSync('delivery.json', 'utf8'));
+          const { TITLE, BRANCH } = process.env;
+          // A pull request between two targets has a free title.
+          const between = Object.hasOwn(branches, BRANCH) || targets.some(target => BRANCH.startsWith(target + '/'));
+          const good = /^(feat|fix|perf|refactor|docs|test|build|ci|chore|style|revert)(\([^()]+\))?!?: \S/.test(TITLE);
+          if (!between && !good) {
+            console.error('Start the title with a type, such as "feat: dark mode" or "fix: login button".');
+            process.exit(1);
+          }
+          END
