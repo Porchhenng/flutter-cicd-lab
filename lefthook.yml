@@ -12,10 +12,6 @@ pre-commit:
 pre-push:
   piped: true
   jobs:
-    - name: naming rule
-      run: node --test tool/*.test.mjs
-      fail_text: The naming rule is broken, or the standard shows old code, so nothing was pushed.
-
     - name: tests
       run: fvm flutter test
       fail_text: A test failed, so nothing was pushed.
@@ -27,5 +23,8 @@ pre-push:
 post-merge:
   jobs:
     - name: delivery
-      run: node tool/after-pull.mjs
+      # Without this line, the pull of a person who has no rel would show an error.
+      skip:
+        - run: test "$(git config --type=bool delivery.afterPull)" != true
+      run: rel after-pull
       fail_text: Nothing was published. Run ./deliver to try again.

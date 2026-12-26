@@ -111,7 +111,7 @@ Merge into `develop` first, and only then from `develop` into `master`. A pull r
 
 ### Deliver from your Mac
 
-GitHub sometimes has no free Mac, so your own Mac builds the app. You need Node and the GitHub command `gh`. After a merge into a branch of a target:
+GitHub sometimes has no free Mac, so your own Mac builds the app. You need [rel](https://github.com/Porchhenng/release-tool) and the GitHub command `gh`. After a merge into a branch of a target:
 
 ```sh
 git switch qa/december
@@ -119,7 +119,7 @@ git pull
 ./deliver
 ```
 
-You type no target, version or number. `./deliver` is a short name for `node tool/deliver.mjs`, the program from the standard. It does these steps:
+You type no target, version or number. `./deliver` is a short name for `rel`, the release tool. It does these steps:
 
 1. It takes the target from the branch. `develop` is for dev, and `master` is for production.
 2. It closes a lock, so that nobody else delivers the same merge at the same time.
@@ -177,20 +177,24 @@ When qa is finished, open a pull request from `qa/december` into `uat/december`,
 A person without a Mac can use the button:
 
 1. Open Actions, then Delivery, then "Run workflow".
-2. Choose the branch, such as `qa/december`. It gives the target.
-3. Leave the other fields empty, and press the button.
+2. Choose the branch, such as `qa/december`. It gives the target, and the titles give the version.
+3. Press the button.
+
+The button cannot use another target or a version that you choose. On a Mac, `./deliver uat 2.0.0` can.
 
 The button needs a free Mac at GitHub, so it can fail. It then publishes nothing. A push, a merge or a tag does not start a delivery on GitHub.
 
 ### The naming rule
 
-`tool/version.mjs` holds the whole rule, and nothing else makes a name. `tool/version.test.mjs` tests it with small Git repositories on your computer:
+`rel` holds the whole rule, and nothing else makes a name. Its own repo has the tests. To see what it would use now, ask it:
 
 ```sh
-node --test tool/version.test.mjs
+rel version
+rel build-number
+rel target qa/december
 ```
 
-`delivery.json` holds the parts that are different in each project: the targets, the branches, and the commands that test and build. The four program files in `tool/` are the same in every project. The [standard](version-standard.md) shows their code, and `tool/document.test.mjs` fails if the document and the files differ.
+`delivery.json` holds the parts that are different in each project: the targets, the branches, and the commands that test and build. The lab had its own copy of the delivery programs until 26 December 2026. Now every project uses the same ones from `rel`.
 
 Do not create a branch called only `qa` or `uat`. Git then refuses every branch that starts with `qa/` or `uat/`. Do not give a branch a version name such as `qa/v1.0.0-23`, because Git cannot tell it from the tag.
 

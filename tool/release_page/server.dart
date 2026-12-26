@@ -6,7 +6,12 @@ import 'dart:math';
 
 final versionFormat = RegExp(r'^\d+\.\d+\.\d+$');
 final targetFormat = RegExp(r'^[a-z][a-z0-9]*(-[a-z0-9]+)*$');
-const usedNames = {'build', 'production', 'feature', 'hotfix'};
+// rel refuses these names too, because they are its own commands or have another meaning.
+const usedNames = {
+  ...{'build', 'production', 'feature', 'hotfix'},
+  ...{'init', 'deploy', 'version', 'build-number', 'target', 'title'},
+  ...{'after-pull', 'help'},
+};
 final settingsFile = File('delivery.json');
 final colorCodes = RegExp(r'\x1B\[[0-9;?]*[A-Za-z]');
 
@@ -116,17 +121,15 @@ Future<Map<String, Object?>> readState() async {
   final results = await Future.wait([
     command('git', ['branch', '--show-current']),
     command('git', ['status', '--porcelain']),
-    command('node', ['tool/version.mjs', 'next']),
+    command('rel', ['build-number']),
     command('gh', [
       ...['release', 'list', '--limit', '100'],
       ...['--json', 'tagName,publishedAt'],
     ]),
-    command('node', ['tool/version.mjs', 'version']),
+    command('rel', ['version']),
   ]);
   // A feature branch has no target, and then the page shows the first one.
-  final target = await Process.run('node', [
-    ...['tool/version.mjs', 'target', results[0]],
-  ]);
+  final target = await Process.run('rel', ['target', results[0]]);
   final latest = <String, Object?>{};
   for (final release in jsonDecode(results[3]) as List) {
     final name = release['tagName'] as String;

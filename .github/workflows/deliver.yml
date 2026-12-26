@@ -3,13 +3,6 @@ name: Delivery
 # The button for a person without a Mac. On a Mac, run ./deliver.
 on:
   workflow_dispatch:
-    inputs:
-      target:
-        description: Leave it empty, because the branch gives the target. Type one, such as qa, only for another branch.
-        type: string
-      version:
-        description: Leave it empty. Type a version, such as 2.0.0, only as an exception. It needs a target too.
-        type: string
 
 permissions:
   contents: read
@@ -58,8 +51,6 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Test, build, name and publish
+        uses: Porchhenng/release-tool@main
         env:
           GH_TOKEN: ${{ github.token }}
-          TARGET: ${{ inputs.target }}
-          VERSION: ${{ inputs.version }}
-        run: node tool/deliver.mjs ${TARGET:+"$TARGET"} ${VERSION:+"$VERSION"}

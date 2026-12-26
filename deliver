@@ -1,6 +1,10 @@
 #!/bin/bash
-# A short name for tool/deliver.mjs, which does the work. The choices of this project are in delivery.json.
+# A short name for rel, which does the work. The choices of this project are in delivery.json.
 #   ./deliver --page       opens a page where you choose the target and the version
 cd "$(dirname "$0")" || exit 1
+if ! command -v rel >/dev/null; then
+  echo "Nothing was published. Install rel first: https://github.com/Porchhenng/release-tool" >&2
+  exit 1
+fi
 if [ "${1:-}" = --page ]; then exec fvm dart tool/release_page/server.dart; fi
-exec node tool/deliver.mjs "$@"
+exec rel "$@"
